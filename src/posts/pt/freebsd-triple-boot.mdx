@@ -52,7 +52,28 @@ O FreeBSD ficará em `nvme0n1` ao lado do Windows, sem tocar no disco do Arch.
 
 Antes de reparticionar qualquer disco, faça backup dos dados que importam. Redimensionar partições é uma operação sem desfazer.
 
-## 2. Reduzir a partição do Windows 11
+## 2. Conferir o layout atual antes de redimensionar
+
+Antes de abrir o Gerenciamento de Disco no Windows, confirme pelo Arch Linux que o layout da máquina realmente corresponde ao setup de referência — principalmente qual disco é o Windows e qual é o Arch, e quanto espaço já está livre dentro da partição NTFS.
+
+```bash
+lsblk -f
+sudo fdisk -l
+df -h
+```
+
+No `lsblk -f`, confirme que:
+
+- o disco do Arch (com LVM, `arch-root`, `arch-swap`, `arch-home`) é o que tem a ESP montada em `/boot` — é nele que o systemd-boot está instalado e **não deve ser tocado**;
+- o disco do Windows aparece com uma partição `ntfs` grande e, normalmente, uma pequena "Microsoft Reserved" e uma de recuperação.
+
+No `df -h`, o espaço livre reportado para o ponto de montagem do Windows (`/mnt/windows` ou equivalente, se estiver montado) já indica quanto dá para reduzir sem comprimir dados — mas o Windows recalcula esse máximo na hora do shrink, considerando arquivos não movíveis (hibernação, MFT, etc.), então trate esse número como uma estimativa otimista, não o valor final.
+
+Se o pendrive de instalação do FreeBSD já estiver conectado, ele também vai aparecer no `lsblk`/`fdisk -l` (normalmente como `/dev/sda` ou similar, com uma partição pequena `EFI` e outra `FreeBSD`) — não confunda esse pendrive com um dos discos internos.
+
+> **Atenção:** os nomes `nvme0n1`/`nvme1n1` não são garantidos entre reinicializações ou entre máquinas diferentes. Sempre confirme pelo `lsblk -f`/`fdisk -l` qual disco é qual antes de reduzir ou particionar — não assuma que a numeração bate com a deste guia.
+
+## 3. Reduzir a partição do Windows 11
 
 O Windows inclui uma ferramenta de gerenciamento de disco que pode redimensionar a partição NTFS sem formatar.
 
@@ -75,7 +96,7 @@ powercfg -h off
 
 Após o redimensionamento, reinicie o Windows uma vez para que ele verifique o sistema de arquivos.
 
-## 3. Baixar o FreeBSD
+## 4. Baixar o FreeBSD
 
 No Arch Linux, baixe a imagem de instalação amd64:
 
@@ -93,7 +114,7 @@ curl -L -o ~/Downloads/CHECKSUM.SHA512 \
 sha512sum --check --ignore-missing ~/Downloads/CHECKSUM.SHA512
 ```
 
-## 4. Gravar o pendrive de instalação
+## 5. Gravar o pendrive de instalação
 
 Identifique o dispositivo do pendrive:
 
@@ -108,11 +129,11 @@ sudo dd if=~/Downloads/FreeBSD-14.2-RELEASE-amd64-dvd1.iso \
   of=/dev/sdX bs=4M status=progress oflag=sync
 ```
 
-## 5. Iniciar pelo pendrive
+## 6. Iniciar pelo pendrive
 
 Reinicie e entre no menu de boot do firmware (normalmente `F11`, `F12` ou `Del` durante o POST). Selecione o pendrive. Caso o BIOS mostre apenas o systemd-boot do Arch, pressione `F` ou acesse **Reboot into Firmware** dentro do systemd-boot para entrar nas configurações do UEFI e mudar temporariamente a ordem de boot.
 
-## 6. Instalar o FreeBSD
+## 7. Instalar o FreeBSD
 
 O instalador do FreeBSD é baseado em texto (bsdinstall). O fluxo principal:
 
@@ -187,13 +208,13 @@ Crie um usuário comum e adicione-o ao grupo `wheel` para poder usar `sudo`.
 
 Selecione **Exit** para concluir a instalação. Quando solicitado, escolha **No** para não abrir um shell antes de reiniciar. Remova o pendrive e reinicie.
 
-## 7. Reiniciar no FreeBSD para verificar
+## 8. Reiniciar no FreeBSD para verificar
 
 Após a instalação, o FreeBSD terá gravado seu próprio bootloader EFI em `nvme0n1` (na pequena partição EFI criada pelo instalador). O firmware pode inicializar diretamente pelo FreeBSD — isso é esperado.
 
 Verifique se o FreeBSD inicializa corretamente. Após confirmar que está funcionando, siga para a integração com o systemd-boot.
 
-## 8. Integrar o FreeBSD ao systemd-boot
+## 9. Integrar o FreeBSD ao systemd-boot
 
 O objetivo é ter o **systemd-boot** (instalado na ESP do Arch em `nvme1n1p1`) como único gerenciador de boot, com entradas para os três sistemas.
 
@@ -289,7 +310,7 @@ bootctl list
 
 O FreeBSD deve aparecer entre as entradas disponíveis. Reinicie e confirme que o menu exibe as três opções.
 
-## 9. Configuração pós-instalação do FreeBSD
+## 10. Configuração pós-instalação do FreeBSD
 
 ### Instalar o pkg
 
@@ -374,7 +395,7 @@ sysrc ifconfig_igc0="DHCP"
 service netif restart
 ```
 
-## 10. Manutenção
+## 11. Manutenção
 
 ### Atualizar o sistema base
 
@@ -403,7 +424,7 @@ zfs rollback zroot/ROOT/default@antes-da-atualizacao
 
 ### Atualizar o bootloader EFI após updates do FreeBSD
 
-Após um `freebsd-update` que atualize o bootloader, repita os passos da seção 8 para copiar a versão nova do `loader.efi` para a ESP do Arch:
+Após um `freebsd-update` que atualize o bootloader, repita os passos da seção 9 para copiar a versão nova do `loader.efi` para a ESP do Arch:
 
 ```bash
 sudo mount /dev/nvme0n1p4 /mnt/freebsd-efi
@@ -411,7 +432,7 @@ sudo cp /mnt/freebsd-efi/EFI/freebsd/loader.efi /boot/EFI/freebsd/loader.efi
 sudo umount /mnt/freebsd-efi
 ```
 
-## 11. Solução de problemas
+## 12. Solução de problemas
 
 ### FreeBSD não aparece no menu do systemd-boot
 
