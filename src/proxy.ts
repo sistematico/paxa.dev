@@ -32,6 +32,7 @@ export function proxy(request: NextRequest) {
     const targetHost = firstSegment === "en" ? "en.paxa.dev" : "paxa.dev";
     const url = request.nextUrl.clone();
     url.host = targetHost;
+    url.port = "";
     url.pathname = cleanPath;
     return NextResponse.redirect(url);
   }
