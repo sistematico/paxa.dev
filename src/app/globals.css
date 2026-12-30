@@ -225,11 +225,83 @@ body {
 
 /* ── Logo ── */
 .header-logo {
+  --logo-beam-core: #ffffff;
+  --logo-glow: color-mix(in srgb, var(--color-accent) 70%, transparent);
   color: #cac1ba;
+  filter: drop-shadow(0 0 0 transparent);
+  transition:
+    transform 0.5s cubic-bezier(0.34, 1.56, 0.64, 1),
+    filter 0.4s ease;
+  animation: logo-glow 6s ease-in-out infinite;
 }
 
 [data-theme="light"] .header-logo {
+  --logo-beam-core: #ffd9a8;
+  --logo-glow: color-mix(in srgb, var(--color-accent) 50%, transparent);
   color: #4b423a;
+}
+
+/* Idle: a beam crosses the logo, then rests until the next cycle */
+.logo-beam-idle {
+  transform: translateX(-400px);
+  animation: logo-beam 6s cubic-bezier(0.65, 0, 0.35, 1) infinite;
+}
+
+/* Hover/focus/touch: an immediate, faster beam */
+.logo-beam-hover {
+  transform: translateX(-400px);
+}
+
+.group:is(:hover, :focus-visible, :active) .header-logo {
+  animation: none;
+  transform: scale(1.08) rotate(-4deg);
+  filter: drop-shadow(0 0 8px var(--logo-glow));
+}
+
+.group:is(:hover, :focus-visible, :active) .logo-beam-idle {
+  animation: none;
+}
+
+.group:is(:hover, :focus-visible, :active) .logo-beam-hover {
+  transform: translateX(400px);
+  transition: transform 0.8s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes logo-beam {
+  0% {
+    transform: translateX(-400px);
+  }
+  25%,
+  100% {
+    transform: translateX(400px);
+  }
+}
+
+@keyframes logo-glow {
+  0%,
+  30%,
+  100% {
+    filter: drop-shadow(0 0 0 transparent);
+  }
+  13% {
+    filter: drop-shadow(0 0 7px var(--logo-glow));
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .header-logo,
+  .logo-beam-idle {
+    animation: none;
+  }
+
+  .group:is(:hover, :focus-visible, :active) .header-logo {
+    transform: none;
+  }
+
+  .group:is(:hover, :focus-visible, :active) .logo-beam-hover {
+    transform: translateX(-400px);
+    transition: none;
+  }
 }
 
 h1 {

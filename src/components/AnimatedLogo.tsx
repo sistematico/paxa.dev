@@ -1,8 +1,3 @@
-"use client";
-
-import { useEffect, useRef } from "react";
-import { animate, svg } from "animejs";
-
 interface AnimatedLogoProps {
   alt?: string;
 }
@@ -13,64 +8,53 @@ const MAIN_PATH =
 const OUTER_PATH =
   "m 660.12836,320.78369 c -20.67047,-39.5939 -51.60651,-66.93439 -93.43061,-81.72653 -3.58166,-1.26676 -5.79693,-2.97495 -7.1582,-6.72099 -2.68359,-7.38491 -6.83813,-14.05103 -11.74805,-20.22385 -1.10101,-1.38422 -2.67736,-2.5291 -2.95007,-5.47862 16.1062,2.18673 31.12488,6.95256 45.59821,13.43355 39.85089,17.84471 70.14312,46.11289 90.88482,84.49971 36.85852,68.21423 23.22907,147.46591 -6.9657,189.5816 -2.06518,-2.2504 -1.97283,-5.25748 -2.82843,-7.8811 -1.97454,-6.05491 -4.22155,-11.99106 -8.27435,-16.96076 -2.03601,-2.49667 -1.81244,-4.56372 -0.56512,-7.2594 9.71631,-20.99847 14.57623,-43.21557 14.80719,-66.23938 0.26245,-26.17025 -5.34394,-51.20575 -17.36969,-75.02423 z";
 
-// Simple horizontal sweep path spanning the logo bounding box
-const SWEEP_PATH = "M 310 400 L 700 400";
+/** Tilted bar of light centered on the logo; CSS moves its parent across. */
+function Beam({ className }: { className: string }) {
+  return (
+    <g className={className}>
+      <rect
+        x="-100"
+        y="-330"
+        width="200"
+        height="660"
+        transform="translate(513 385) rotate(20)"
+        fill="url(#logo-beam)"
+      />
+    </g>
+  );
+}
 
+// Animations live in globals.css ("Logo"). Hover styles rely on the parent
+// link having the `group` class.
 export default function AnimatedLogo({ alt }: AnimatedLogoProps) {
-  const svgRef = useRef<SVGSVGElement>(null);
-
-  useEffect(() => {
-    const svgEl = svgRef.current;
-    if (!svgEl) return;
-
-    const sweepPath = svgEl.querySelector<SVGPathElement>(".logo-sweep");
-    if (!sweepPath) return;
-
-    const drawables = svg.createDrawable(sweepPath);
-
-    const animation = animate(drawables, {
-      draw: ["0 0", "0 1", "1 1"],
-      ease: "inOutQuad",
-      duration: 3500,
-      loop: true,
-    });
-
-    return () => {
-      animation.cancel();
-    };
-  }, []);
-
   return (
     <svg
-      ref={svgRef}
-      width="100"
-      height="104.65127"
       viewBox="0 0 100 104.65127"
-      className="w-11 h-11 header-logo transition-[filter] duration-300"
+      className="header-logo size-10 sm:size-11 shrink-0 overflow-visible"
       role="img"
       aria-label={alt}
     >
-      <g transform="matrix(0.26223625,0,0,0.26223625,-84.500273,-48.525219)">
-        <defs>
-          <clipPath id="logo-clip">
-            <path d={MAIN_PATH} />
-            <path d={OUTER_PATH} />
-          </clipPath>
-        </defs>
+      <defs>
+        <linearGradient id="logo-beam">
+          <stop offset="0" stopColor="var(--color-accent)" stopOpacity="0" />
+          <stop offset="0.3" stopColor="var(--color-accent)" />
+          <stop offset="0.5" stopColor="var(--logo-beam-core)" />
+          <stop offset="0.7" stopColor="var(--color-accent)" />
+          <stop offset="1" stopColor="var(--color-accent)" stopOpacity="0" />
+        </linearGradient>
+        <clipPath id="logo-clip">
+          <path d={MAIN_PATH} />
+          <path d={OUTER_PATH} />
+        </clipPath>
+      </defs>
 
-        {/* Base filled paths — always visible */}
+      <g transform="matrix(0.26223625,0,0,0.26223625,-84.500273,-48.525219)">
         <path d={MAIN_PATH} fill="currentColor" />
         <path d={OUTER_PATH} fill="currentColor" />
 
-        {/* Sweep: horizontal line with very thick stroke, clipped to logo shape */}
         <g clipPath="url(#logo-clip)">
-          <path
-            d={SWEEP_PATH}
-            className="logo-sweep"
-            fill="none"
-            stroke="#dfd6cf"
-            strokeWidth="500"
-          />
+          <Beam className="logo-beam-idle" />
+          <Beam className="logo-beam-hover" />
         </g>
       </g>
     </svg>

@@ -2,19 +2,13 @@
 
 import { useEffect } from "react";
 import type { Locale } from "@/i18n/config";
-
-const STORAGE_KEY = "paxa-locale";
+import { LOCALE_KEY, readPreference, writePreference } from "@/lib/preferences";
 
 const ptCountries = new Set(["BR", "PT", "AO", "MZ", "CV", "GW", "ST", "TL"]);
 
 export default function LocaleDetector({ locale }: { locale: Locale }) {
   useEffect(() => {
-    try {
-      const stored = localStorage.getItem(STORAGE_KEY);
-      if (stored) return;
-    } catch {
-      return;
-    }
+    if (readPreference(LOCALE_KEY)) return;
 
     const controller = new AbortController();
 
@@ -24,9 +18,9 @@ export default function LocaleDetector({ locale }: { locale: Locale }) {
         const country: string = data?.country_code || "";
         const detected: Locale = ptCountries.has(country) ? "pt" : "en";
 
-        try {
-          localStorage.setItem(STORAGE_KEY, detected);
-        } catch {}
+        writePreference(LOCALE_KEY, detected);
+        // Storage blocked: redirecting would repeat on every visit
+        if (!readPreference(LOCALE_KEY)) return;
 
         if (detected !== locale) {
           const pathname =

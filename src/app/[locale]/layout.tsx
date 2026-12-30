@@ -7,6 +7,7 @@ import LocaleDetector from "@/components/LocaleDetector";
 import type { Metadata } from "next";
 import { locales, type Locale, defaultLocale, getBaseUrl } from "@/i18n/config";
 import { getDictionary } from "@/i18n";
+import { preferencesScript } from "@/lib/preferences";
 import "../globals.css";
 
 export async function generateMetadata({
@@ -66,16 +67,7 @@ export default async function LocaleLayout({
   return (
     <html lang={htmlLang} data-theme="dark" suppressHydrationWarning>
       <head>
-        <script
-          dangerouslySetInnerHTML={{
-            __html: `(function(){try{var t=localStorage.getItem("paxa-theme");if(t==="light"||t==="dark"){document.documentElement.setAttribute("data-theme",t)}else if(window.matchMedia&&window.matchMedia("(prefers-color-scheme: light)").matches){document.documentElement.setAttribute("data-theme","light")}}catch(e){}})()`,
-          }}
-        />
-        <script
-          dangerouslySetInnerHTML={{
-            __html: `(function(){try{var s=localStorage.getItem("paxa-font-size");if(s)document.documentElement.style.fontSize=s}catch(e){}})()`,
-          }}
-        />
+        <script dangerouslySetInnerHTML={{ __html: preferencesScript }} />
         <link
           rel="shortcut icon"
           href="/images/favicon.svg"

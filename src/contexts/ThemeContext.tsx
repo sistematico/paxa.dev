@@ -8,6 +8,7 @@ import {
   useCallback,
 } from "react";
 import type { ReactNode } from "react";
+import { readPreference, THEME_KEY, writePreference } from "@/lib/preferences";
 
 type Theme = "dark" | "light";
 
@@ -17,8 +18,6 @@ interface ThemeContextType {
 }
 
 const ThemeContext = createContext<ThemeContextType | undefined>(undefined);
-
-const STORAGE_KEY = "paxa-theme";
 
 function getSystemTheme(): Theme {
   if (typeof window !== "undefined" && window.matchMedia) {
@@ -35,7 +34,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   const [userChose, setUserChose] = useState(false);
 
   useEffect(() => {
-    const stored = localStorage.getItem(STORAGE_KEY) as Theme | null;
+    const stored = readPreference(THEME_KEY);
     if (stored === "light" || stored === "dark") {
       setTheme(stored);
       setUserChose(true);
@@ -60,7 +59,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     if (!mounted) return;
     document.documentElement.setAttribute("data-theme", theme);
     if (userChose) {
-      localStorage.setItem(STORAGE_KEY, theme);
+      writePreference(THEME_KEY, theme);
     }
   }, [theme, mounted, userChose]);
 

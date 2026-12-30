@@ -7,8 +7,7 @@ import { Globe } from "lucide-react";
 import type { Locale } from "@/i18n/config";
 import { locales } from "@/i18n/config";
 import { slugTranslations } from "@/data/slug-translations";
-
-const STORAGE_KEY = "paxa-locale";
+import { LOCALE_KEY, writePreference } from "@/lib/preferences";
 
 const localeLabels: Record<Locale, string> = {
   pt: "Português",
@@ -45,9 +44,7 @@ export default function LocaleSwitcher({ locale }: { locale: Locale }) {
   }
 
   function handleSwitch(target: Locale) {
-    try {
-      localStorage.setItem(STORAGE_KEY, target);
-    } catch {}
+    writePreference(LOCALE_KEY, target);
     setOpen(false);
   }
 

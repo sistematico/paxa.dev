@@ -2,8 +2,11 @@
 
 import { useState, useEffect } from "react";
 import { AArrowUp } from "lucide-react";
-
-const STORAGE_KEY = "paxa-font-size";
+import {
+  FONT_SIZE_KEY,
+  readPreference,
+  writePreference,
+} from "@/lib/preferences";
 
 const fontSizes = [
   { label: "XS", value: "14px" },
@@ -19,33 +22,24 @@ const DEFAULT_SIZE: FontSize = "16px";
 
 export default function FontSwitcher() {
   const [size, setSize] = useState<FontSize>(DEFAULT_SIZE);
-  const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
-    try {
-      const stored = localStorage.getItem(STORAGE_KEY) as FontSize | null;
-      if (stored && fontSizes.some((f) => f.value === stored)) {
-        setSize(stored);
-        document.documentElement.style.fontSize = stored;
-      }
-    } catch {}
-    setMounted(true);
+    const stored = readPreference(FONT_SIZE_KEY);
+    const match = fontSizes.find((f) => f.value === stored);
+    // Older versions saved the default without the user choosing it, so it
+    // must not be promoted to the shared cookie.
+    if (!match || match.value === DEFAULT_SIZE) return;
+    setSize(match.value);
+    document.documentElement.style.fontSize = match.value;
+    writePreference(FONT_SIZE_KEY, match.value);
   }, []);
 
-  useEffect(() => {
-    if (!mounted) return;
-    document.documentElement.style.fontSize = size;
-    try {
-      localStorage.setItem(STORAGE_KEY, size);
-    } catch {}
-  }, [size, mounted]);
-
   function cycle() {
-    setSize((current) => {
-      const idx = fontSizes.findIndex((f) => f.value === current);
-      const next = (idx + 1) % fontSizes.length;
-      return fontSizes[next].value;
-    });
+    const idx = fontSizes.findIndex((f) => f.value === size);
+    const next = fontSizes[(idx + 1) % fontSizes.length].value;
+    setSize(next);
+    document.documentElement.style.fontSize = next;
+    writePreference(FONT_SIZE_KEY, next);
   }
 
   const currentLabel = fontSizes.find((f) => f.value === size)?.label ?? "M";
