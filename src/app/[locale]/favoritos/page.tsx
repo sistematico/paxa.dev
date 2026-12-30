@@ -52,8 +52,8 @@ export default async function BookmarksPage({
             label: d.categoryLabel,
             value: sp.category,
             clearHref: sp.tag
-              ? `/${locale}/favoritos?tag=${encodeURIComponent(sp.tag)}`
-              : `/${locale}/favoritos`,
+              ? `/favoritos?tag=${encodeURIComponent(sp.tag)}`
+              : "/favoritos",
           },
         ]
       : []),
@@ -63,8 +63,8 @@ export default async function BookmarksPage({
             label: d.tagLabel,
             value: `#${sp.tag}`,
             clearHref: sp.category
-              ? `/${locale}/favoritos?category=${encodeURIComponent(sp.category)}`
-              : `/${locale}/favoritos`,
+              ? `/favoritos?category=${encodeURIComponent(sp.category)}`
+              : "/favoritos",
           },
         ]
       : []),
@@ -82,7 +82,7 @@ export default async function BookmarksPage({
         <aside className="lg:col-span-1 space-y-4">
           <ActiveFilters
             filters={activeFilters}
-            clearAllHref={`/${locale}/favoritos`}
+            clearAllHref="/favoritos"
             title={d.activeFilters}
             clearLabel={d.clearFilters}
           />
@@ -90,19 +90,19 @@ export default async function BookmarksPage({
           <CategoryList
             items={categories.map((cat) => ({
               label: cat,
-              href: `/${locale}/favoritos?category=${encodeURIComponent(cat)}${sp.tag ? `&tag=${encodeURIComponent(sp.tag)}` : ""}`,
+              href: `/favoritos?category=${encodeURIComponent(cat)}${sp.tag ? `&tag=${encodeURIComponent(sp.tag)}` : ""}`,
               active: sp.category === cat,
             }))}
             title={d.categories}
             allLabel={d.all}
-            allHref={`/${locale}/favoritos`}
+            allHref="/favoritos"
             allActive={!sp.category}
           />
 
           <PillCloud
             items={tags.map((t) => ({
               label: t,
-              href: `/${locale}/favoritos?${sp.category ? `category=${encodeURIComponent(sp.category)}&` : ""}tag=${encodeURIComponent(t)}`,
+              href: `/favoritos?${sp.category ? `category=${encodeURIComponent(sp.category)}&` : ""}tag=${encodeURIComponent(t)}`,
               active: sp.tag === t,
             }))}
             title={d.tags}

@@ -20,7 +20,12 @@ export function getBookmarks(): Bookmark[] {
   const filePath = path.join(process.cwd(), "src", "data", "bookmarks.json");
   const fileContent = fs.readFileSync(filePath, "utf-8");
   const data: BookmarksData = JSON.parse(fileContent);
-  return data.bookmarks.filter((bookmark) => URL.canParse(bookmark.url));
+  return data.bookmarks
+    .filter((bookmark) => URL.canParse(bookmark.url))
+    .map((bookmark) => ({
+      ...bookmark,
+      tags: bookmark.tags.filter((tag) => tag.trim() !== ""),
+    }));
 }
 
 export function getFeaturedBookmarks(): Bookmark[] {
