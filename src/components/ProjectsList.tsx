@@ -2,11 +2,20 @@
 "use client";
 
 import Link from "next/link";
-import { Calculator, Radio, FolderGit2 } from "lucide-react";
+import { Bean, Bot, Calculator, FolderGit2, Radio } from "lucide-react";
 import type { Project } from "@/actions/projects";
+import {
+  Card,
+  CardBadge,
+  CardDescription,
+  CardFooter,
+  CardTitle,
+} from "@/components/Card";
 import type { Dictionary } from "@/i18n";
 
 const iconMap: Record<string, React.ComponentType<{ className?: string }>> = {
+  Bean,
+  Robot: Bot,
   Calculator,
   Radio,
   FolderGit2,
@@ -30,69 +39,57 @@ export default function ProjectsList({
     : projects;
 
   return (
-    <div className="grid md:grid-cols-2 gap-6">
+    <div className="grid md:grid-cols-2 gap-4">
       {filteredProjects.map((project) => {
         const Icon = iconMap[project.icon || ""] || FolderGit2;
 
         return (
-          <article
-            key={project.id}
-            className="group border border-border rounded-lg p-6 hover:border-accent/40 transition-colors"
-          >
-            <div className="flex items-start gap-4">
-              {/* Ícone */}
-              <div className="shrink-0 w-12 h-12 rounded-lg bg-surface-alt flex items-center justify-center group-hover:bg-accent/20 transition-colors">
-                <Icon className="size-6 text-accent" />
+          <Card key={project.id}>
+            <div className="flex items-center gap-3">
+              <div className="shrink-0 size-10 rounded-lg bg-surface flex items-center justify-center group-hover:bg-accent/20 transition-colors">
+                <Icon className="size-5 text-accent" />
               </div>
-
-              <div className="flex-1 min-w-0">
-                {/* Título */}
-                <h2 className="text-xl font-semibold text-foreground mb-1 group-hover:text-accent transition-colors">
-                  {project.title}
-                </h2>
-
-                {/* Descrição */}
-                <p className="text-sm text-muted mb-4">{project.description}</p>
-
-                {/* Tecnologias */}
-                <div className="flex flex-wrap gap-2 mb-4">
-                  {project.tech.map((techItem) => (
-                    <Link
-                      key={techItem}
-                      href={`/projetos?tech=${encodeURIComponent(techItem)}`}
-                      className="px-2 py-0.5 bg-surface text-foreground text-xs rounded hover:bg-surface-alt transition-colors"
-                    >
-                      {techItem}
-                    </Link>
-                  ))}
-                </div>
-
-                {/* Links */}
-                <div className="flex gap-3">
-                  {project.github && (
-                    <a
-                      href={project.github}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="text-sm text-accent hover:text-accent-hover transition-colors"
-                    >
-                      GitHub →
-                    </a>
-                  )}
-                  {project.demo && (
-                    <a
-                      href={project.demo}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="text-sm text-accent hover:text-accent-hover transition-colors"
-                    >
-                      Demo →
-                    </a>
-                  )}
-                </div>
-              </div>
+              <CardTitle>{project.title}</CardTitle>
             </div>
-          </article>
+
+            <CardDescription>{project.description}</CardDescription>
+
+            <div className="flex flex-wrap gap-2">
+              {project.tech.map((techItem) => (
+                <CardBadge
+                  key={techItem}
+                  href={`/projetos?tech=${encodeURIComponent(techItem)}`}
+                >
+                  {techItem}
+                </CardBadge>
+              ))}
+            </div>
+
+            {(project.github || project.demo) && (
+              <CardFooter>
+                {project.github && (
+                  <a
+                    href={project.github}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-sm text-accent hover:text-accent-hover transition-colors"
+                  >
+                    GitHub →
+                  </a>
+                )}
+                {project.demo && (
+                  <a
+                    href={project.demo}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-sm text-accent hover:text-accent-hover transition-colors"
+                  >
+                    Demo →
+                  </a>
+                )}
+              </CardFooter>
+            )}
+          </Card>
         );
       })}
 

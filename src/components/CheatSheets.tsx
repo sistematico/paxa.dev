@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { formatDate } from "@/actions/posts";
+import { ContentCard } from "@/components/Card";
 import type { Dictionary } from "@/i18n";
 
 interface CheatSheetsProps {
@@ -41,56 +42,15 @@ export default function CheatSheets({
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       {filteredCheatSheets.map((cheatsheet) => (
-        <article
+        <ContentCard
           key={cheatsheet.slug}
-          className="group border-b border-border last:border-0 pb-6"
-        >
-          <div className="flex flex-wrap items-center gap-2 mb-2 text-sm">
-            <time
-              dateTime={cheatsheet.metadata.publishedAt}
-              className="text-muted tabular-nums"
-            >
-              {formatDate(cheatsheet.metadata.publishedAt, false, locale)}
-            </time>
-
-            {cheatsheet.metadata.category && (
-              <>
-                <span className="text-border">•</span>
-                <span className="px-2 py-0.5 bg-surface text-foreground text-xs rounded">
-                  {cheatsheet.metadata.category}
-                </span>
-              </>
-            )}
-          </div>
-
-          <Link href={`/cheatsheets/${cheatsheet.slug}`}>
-            <h2 className="text-lg font-semibold text-foreground tracking-tight group-hover:text-accent transition-colors mb-2">
-              {cheatsheet.metadata.title}
-            </h2>
-          </Link>
-
-          {cheatsheet.metadata.summary && (
-            <p className="text-sm text-muted mb-3 line-clamp-2">
-              {cheatsheet.metadata.summary}
-            </p>
-          )}
-
-          {cheatsheet.metadata.tags && cheatsheet.metadata.tags.length > 0 && (
-            <div className="flex flex-wrap gap-2">
-              {cheatsheet.metadata.tags.map((tagName) => (
-                <Link
-                  key={tagName}
-                  href={`/cheatsheets?tag=${encodeURIComponent(tagName)}`}
-                  className="text-xs text-muted hover:text-accent transition-colors"
-                >
-                  #{tagName}
-                </Link>
-              ))}
-            </div>
-          )}
-        </article>
+          basePath="/cheatsheets"
+          slug={cheatsheet.slug}
+          metadata={cheatsheet.metadata}
+          date={formatDate(cheatsheet.metadata.publishedAt, false, locale)}
+        />
       ))}
 
       {filteredCheatSheets.length === 0 && (

@@ -11,9 +11,20 @@ WORKDIR="/var/www/$NAME"
 NEWDIR="$WORKDIR.new"
 OLDDIR="$WORKDIR.previous"
 SERVICE="paxa.service"
+HEALTH_URL="http://127.0.0.1:3001/projetos"
+HEALTH_TIMEOUT=60
 PATH=$PATH:/home/nginx/.local/share/pnpm
 
 STOPPED=0
+
+# Espera o app responder com sucesso; falha após HEALTH_TIMEOUT segundos
+wait_until_healthy() {
+  local deadline=$((SECONDS + HEALTH_TIMEOUT))
+  until curl -fsS -o /dev/null --max-time 5 -H "Host: $NAME" "$HEALTH_URL" 2> /dev/null; do
+    [ "$SECONDS" -lt "$deadline" ] || return 1
+    sleep 1
+  done
+}
 
 on_exit() {
   local status=$?
@@ -25,6 +36,8 @@ on_exit() {
     if [ "$STOPPED" -eq 1 ]; then
       echo "↩️ Restaurando a versão anterior..."
       cd /
+      # O serviço pode já estar rodando a versão nova com problema
+      sudo /usr/bin/systemctl stop $SERVICE
       if [ -e "$OLDDIR" ]; then
         rm -rf "$NEWDIR"
         [ -e "$WORKDIR" ] && mv "$WORKDIR" "$NEWDIR"
@@ -87,7 +100,13 @@ echo "🗃️ Sincronizando banco de dados..."
 sudo /usr/sbin/restorecon -R /var/www/paxa.dev 2> /dev/null || true
 
 sudo /usr/bin/systemctl start $SERVICE
+
+echo "🩺 Aguardando o app responder..."
+if ! wait_until_healthy; then
+  echo "❌ O app não respondeu em ${HEALTH_TIMEOUT}s."
+  exit 1
+fi
 STOPPED=0
-echo "🚀 Serviço reiniciado!"
+echo "🚀 Nova versão no ar!"
 
 rm -rf "$OLDDIR"

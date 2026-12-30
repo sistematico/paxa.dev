@@ -4,6 +4,14 @@
 import Link from "next/link";
 import { ExternalLink } from "lucide-react";
 import type { Bookmark } from "@/actions/bookmarks";
+import {
+  Card,
+  CardBadge,
+  CardDescription,
+  CardFooter,
+  CardTags,
+  CardTitle,
+} from "@/components/Card";
 import type { Dictionary } from "@/i18n";
 
 interface BookmarksProps {
@@ -37,60 +45,30 @@ export default function Bookmarks({
   return (
     <div className="space-y-4">
       {filteredBookmarks.map((bookmark) => (
-        <article
-          key={bookmark.id}
-          className="group border border-border rounded-lg p-6 hover:border-accent/40 transition-colors"
-        >
+        <Card key={bookmark.id}>
           <div className="flex items-start justify-between gap-4">
-            <div className="flex-1">
-              {/* Cabeçalho */}
-              <div className="flex flex-wrap items-center gap-2 mb-2">
-                <a
-                  href={bookmark.url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="text-lg font-semibold text-foreground hover:text-accent transition-colors"
-                >
-                  {bookmark.title}
-                </a>
-                <ExternalLink size={16} className="text-muted" />
-              </div>
-
-              {/* Descrição */}
-              <p className="text-sm text-muted mb-3">{bookmark.description}</p>
-
-              {/* Categoria e Tags */}
-              <div className="flex flex-wrap items-center gap-2">
-                <Link
-                  href={`/favoritos?category=${encodeURIComponent(bookmark.category)}`}
-                  className="px-2 py-0.5 bg-surface text-foreground text-xs rounded hover:bg-surface-alt transition-colors"
-                >
-                  {bookmark.category}
-                </Link>
-
-                {bookmark.tags.map((tagItem) => (
-                  <Link
-                    key={tagItem}
-                    href={`/favoritos?tag=${encodeURIComponent(tagItem)}`}
-                    className="text-xs text-muted hover:text-accent transition-colors"
-                  >
-                    #{tagItem}
-                  </Link>
-                ))}
-              </div>
-            </div>
-
-            {/* URL */}
-            <a
-              href={bookmark.url}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="text-xs text-muted hover:text-accent transition-colors break-all max-w-32"
-            >
-              {new URL(bookmark.url).hostname}
-            </a>
+            <CardTitle href={bookmark.url} external>
+              {bookmark.title}
+            </CardTitle>
+            <span className="flex shrink-0 items-center gap-1.5 pt-1 text-xs text-muted">
+              <span className="hidden sm:inline">
+                {new URL(bookmark.url).hostname}
+              </span>
+              <ExternalLink size={14} />
+            </span>
           </div>
-        </article>
+
+          <CardDescription>{bookmark.description}</CardDescription>
+
+          <CardFooter>
+            <CardBadge
+              href={`/favoritos?category=${encodeURIComponent(bookmark.category)}`}
+            >
+              {bookmark.category}
+            </CardBadge>
+            <CardTags tags={bookmark.tags} basePath="/favoritos" />
+          </CardFooter>
+        </Card>
       ))}
 
       {filteredBookmarks.length === 0 && (
