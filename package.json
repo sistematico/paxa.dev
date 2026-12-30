@@ -41,7 +41,7 @@
     "@biomejs/biome": "2.4.16",
     "@tailwindcss/postcss": "^4.3.5",
     "@types/better-sqlite3": "^7.6.13",
-    "@types/node": "^20.19.43",
+    "@types/node": "^26.6.12",
     "@types/nodemailer": "^8.0.2",
     "@types/nprogress": "^0.2.3",
     "@types/react": "^19.3.4",
