@@ -1,5 +1,6 @@
 import ContactForm from "@/components/ContactForm";
 import Breadcrumb from "@/components/Breadcrumb";
+import SectionImage from "@/components/SectionImage";
 import type { Metadata } from "next";
 import { getDictionary } from "@/i18n";
 import type { Locale } from "@/i18n/config";
@@ -35,6 +36,8 @@ export default async function ContatoPage({
         homeLabel={dict.breadcrumb.home}
         homeHref="/"
       />
+
+      <SectionImage section="contato" />
 
       <div className="max-w-4xl mx-auto">
         <div className="text-center mb-8">

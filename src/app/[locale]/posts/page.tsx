@@ -1,5 +1,6 @@
 import Posts from "@/components/Posts";
 import Breadcrumb from "@/components/Breadcrumb";
+import SectionImage from "@/components/SectionImage";
 import { getAllCategories, getAllTags, getPosts } from "@/actions/posts";
 import { getDictionary } from "@/i18n";
 import type { Locale } from "@/i18n/config";
@@ -72,6 +73,8 @@ export default async function BlogPage({
         homeLabel={dict.breadcrumb.home}
         homeHref="/"
       />
+
+      <SectionImage section="blog" />
 
       <div className="grid lg:grid-cols-4 gap-8">
         <aside className="lg:col-span-1 space-y-4">

@@ -1,5 +1,6 @@
 import Snippets from "@/components/Snippets";
 import Breadcrumb from "@/components/Breadcrumb";
+import SectionImage from "@/components/SectionImage";
 import { getSnippets, getAllCategories, getAllTags } from "@/actions/snippets";
 import { getDictionary } from "@/i18n";
 import type { Locale } from "@/i18n/config";
@@ -72,6 +73,8 @@ export default async function SnippetsPage({
         homeLabel={dict.breadcrumb.home}
         homeHref="/"
       />
+
+      <SectionImage section="snippets" />
 
       <div className="grid lg:grid-cols-4 gap-8">
         <aside className="lg:col-span-1 space-y-4">

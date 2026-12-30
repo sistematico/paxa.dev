@@ -1,5 +1,6 @@
 import ProjectsList from "@/components/ProjectsList";
 import Breadcrumb from "@/components/Breadcrumb";
+import SectionImage from "@/components/SectionImage";
 import { getProjects, getAllTechs } from "@/actions/projects";
 import { getDictionary } from "@/i18n";
 import type { Locale } from "@/i18n/config";
@@ -45,6 +46,8 @@ export default async function ProjectsPage({
         homeLabel={dict.breadcrumb.home}
         homeHref="/"
       />
+
+      <SectionImage section="projetos" />
 
       <div className="grid lg:grid-cols-4 gap-8">
         <aside className="lg:col-span-1 space-y-4">

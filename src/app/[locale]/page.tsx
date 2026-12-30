@@ -1,4 +1,5 @@
 import Link from "next/link";
+import SectionImage from "@/components/SectionImage";
 import { getDictionary } from "@/i18n";
 import type { Locale } from "@/i18n/config";
 
@@ -14,6 +15,8 @@ export default async function Home({
 
   return (
     <div className="max-w-4xl mx-auto px-4 py-3 md:px-4 md:py-8">
+      <SectionImage section="inicio" contained />
+
       <div className="mb-8">
         <div className="text-xl md:text-2xl text-foreground font-semibold mb-1">
           {d.tagline}

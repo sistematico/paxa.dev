@@ -1,5 +1,6 @@
 import Bookmarks from "@/components/Bookmarks";
 import Breadcrumb from "@/components/Breadcrumb";
+import SectionImage from "@/components/SectionImage";
 import {
   getBookmarks,
   getAllCategories,
@@ -77,6 +78,8 @@ export default async function BookmarksPage({
         homeLabel={dict.breadcrumb.home}
         homeHref="/"
       />
+
+      <SectionImage section="favoritos" />
 
       <div className="grid lg:grid-cols-4 gap-8">
         <aside className="lg:col-span-1 space-y-4">

@@ -1,5 +1,6 @@
 import CheatSheets from "@/components/CheatSheets";
 import Breadcrumb from "@/components/Breadcrumb";
+import SectionImage from "@/components/SectionImage";
 import {
   getCheatSheets,
   getAllCategories,
@@ -78,6 +79,8 @@ export default async function CheatSheetsPage({
         homeLabel={dict.breadcrumb.home}
         homeHref="/"
       />
+
+      <SectionImage section="cheatsheets" />
 
       <div className="grid lg:grid-cols-4 gap-8">
         <aside className="lg:col-span-1 space-y-4">
