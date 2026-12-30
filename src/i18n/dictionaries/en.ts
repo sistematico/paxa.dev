@@ -30,6 +30,9 @@ const en: Dictionary = {
     home: "Home",
   },
   home: {
+    metaTitle: "Paxá — Where code meets the digital desert",
+    metaDesc:
+      "Home of Paxá, a fullstack developer on the web since 1997: blog, projects, snippets and cheatsheets on Linux, servers and programming.",
     tagline: "Where code meets the digital desert",
     p1: "Like a digital nomad crossing the infinite dunes of the web since 1997, I transform lines of code into oases of functionality.",
     p1Nomad: "digital nomad",
@@ -44,7 +47,8 @@ const en: Dictionary = {
   posts: {
     title: "Blog",
     metaTitle: "Blog - Paxá",
-    metaDesc: "Read my blog",
+    metaDesc:
+      "Paxá's blog: articles and tutorials on Linux, BSD, servers, DevOps, local artificial intelligence and software development.",
     noPostsFound: "No posts found",
     noPostsFor: "for",
     seeAllPosts: "See all posts →",
@@ -52,7 +56,8 @@ const en: Dictionary = {
   snippets: {
     title: "Snippets",
     metaTitle: "Snippets",
-    metaDesc: "A collection of useful code snippets",
+    metaDesc:
+      "A collection of useful, ready-to-copy code snippets: React, Tailwind CSS and other tools for everyday web development work.",
     noSnippetsFound: "No snippets found",
     seeAllSnippets: "See all snippets →",
     backToSnippets: "Back to snippets",
@@ -61,7 +66,8 @@ const en: Dictionary = {
   cheatsheets: {
     title: "CheatSheets",
     metaTitle: "CheatSheets",
-    metaDesc: "Quick references for terminal, Linux, and developer tools",
+    metaDesc:
+      "Quick references for the terminal, Linux and developer tools: Git, Docker, tmux, Vim, Neovim, systemd and the Yazi file manager.",
     noCheatSheetsFound: "No cheatsheet found",
     seeAllCheatSheets: "See all cheatsheets →",
     backToCheatSheets: "Back to cheatsheets",
@@ -70,7 +76,8 @@ const en: Dictionary = {
   projects: {
     title: "Projects",
     metaTitle: "Projects",
-    metaDesc: "See my projects and work",
+    metaDesc:
+      "Browse Paxá's projects: web applications, tools and open source experiments built with TypeScript, Next.js, Kotlin and more.",
     featured: "Featured Projects",
     noProjectsFound: "No projects found",
     noProjectsFor: "with",
@@ -80,7 +87,8 @@ const en: Dictionary = {
   bookmarks: {
     title: "Bookmarks",
     metaTitle: "Bookmarks",
-    metaDesc: "Favorite links and resources",
+    metaDesc:
+      "Paxá's favorite links and resources: tools, documentation, components and useful references for people who build for the web.",
     noBookmarksFound: "No bookmarks found",
     noBookmarksFor: "for",
     seeAllBookmarks: "See all bookmarks →",
@@ -90,7 +98,7 @@ const en: Dictionary = {
     title: "Contact",
     metaTitle: "Contact - Paxá",
     metaDesc:
-      "Get in touch with me to discuss projects, collaborations, or just to chat about web development.",
+      "Get in touch with me to discuss projects, collaborations, or just to have a chat about web development.",
     description:
       "I'm always open to new journeys. Whether for a project, collaboration, or just to exchange ideas about the world of web development.",
     formTitle: "Send a Message",

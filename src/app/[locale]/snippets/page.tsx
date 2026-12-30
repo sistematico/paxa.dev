@@ -4,6 +4,7 @@ import SectionImage from "@/components/SectionImage";
 import { getSnippets, getAllCategories, getAllTags } from "@/actions/snippets";
 import { getDictionary } from "@/i18n";
 import type { Locale } from "@/i18n/config";
+import { pageMetadata } from "@/lib/og";
 import {
   ActiveFilters,
   CategoryList,
@@ -19,10 +20,12 @@ export async function generateMetadata({
   const { locale: rawLocale } = await params;
   const locale = rawLocale as Locale;
   const dict = await getDictionary(locale);
-  return {
+  return pageMetadata({
+    locale,
+    path: "/snippets",
     title: dict.snippets.metaTitle,
     description: dict.snippets.metaDesc,
-  };
+  });
 }
 
 export default async function SnippetsPage({

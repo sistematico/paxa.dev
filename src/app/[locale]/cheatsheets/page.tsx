@@ -8,6 +8,7 @@ import {
 } from "@/actions/cheatsheets";
 import { getDictionary } from "@/i18n";
 import type { Locale } from "@/i18n/config";
+import { pageMetadata } from "@/lib/og";
 import {
   ActiveFilters,
   CategoryList,
@@ -24,10 +25,12 @@ export async function generateMetadata({
   const locale = rawLocale as Locale;
   const dict = await getDictionary(locale);
 
-  return {
+  return pageMetadata({
+    locale,
+    path: "/cheatsheets",
     title: dict.cheatsheets.metaTitle,
     description: dict.cheatsheets.metaDesc,
-  };
+  });
 }
 
 export default async function CheatSheetsPage({

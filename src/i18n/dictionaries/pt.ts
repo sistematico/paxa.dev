@@ -30,6 +30,9 @@ const pt: Dictionary = {
     home: "Início",
   },
   home: {
+    metaTitle: "Paxá — Onde o código encontra o deserto digital",
+    metaDesc:
+      "Site do Paxá, desenvolvedor fullstack na web desde 1997: blog, projetos, snippets e cheatsheets sobre Linux, servidores e programação.",
     tagline: "Onde o código encontra o deserto digital",
     p1: "Como um nômade digital atravessando as dunas infinitas da web desde 1997, transformo linhas de código em oásis de funcionalidade.",
     p1Nomad: "nômade digital",
@@ -44,7 +47,8 @@ const pt: Dictionary = {
   posts: {
     title: "Blog",
     metaTitle: "Blog - Paxá",
-    metaDesc: "Leia meu blog",
+    metaDesc:
+      "Blog do Paxá: artigos e tutoriais sobre Linux, BSD, servidores, DevOps, inteligência artificial local e desenvolvimento de software.",
     noPostsFound: "Nenhum post encontrado",
     noPostsFor: "para",
     seeAllPosts: "Ver todos os posts →",
@@ -52,7 +56,8 @@ const pt: Dictionary = {
   snippets: {
     title: "Snippets",
     metaTitle: "Snippets",
-    metaDesc: "Coleção de snippets de código úteis",
+    metaDesc:
+      "Coleção de snippets de código úteis e prontos para copiar: React, Tailwind CSS, Arch Linux e outras ferramentas do dia a dia.",
     noSnippetsFound: "Nenhum snippet encontrado",
     seeAllSnippets: "Ver todos os snippets →",
     backToSnippets: "Voltar para snippets",
@@ -61,7 +66,8 @@ const pt: Dictionary = {
   cheatsheets: {
     title: "CheatSheets",
     metaTitle: "CheatSheets",
-    metaDesc: "Referências rápidas para terminal, Linux e ferramentas",
+    metaDesc:
+      "Referências rápidas para terminal, Linux e ferramentas de desenvolvimento: Git, Docker, tmux, Vim, Neovim, systemd e Yazi.",
     noCheatSheetsFound: "Nenhum cheatsheet encontrado",
     seeAllCheatSheets: "Ver todos os cheatsheets →",
     backToCheatSheets: "Voltar para cheatsheets",
@@ -70,7 +76,8 @@ const pt: Dictionary = {
   projects: {
     title: "Projetos",
     metaTitle: "Projetos",
-    metaDesc: "Veja meus projetos e trabalhos",
+    metaDesc:
+      "Veja os projetos do Paxá: aplicações web, ferramentas e experimentos de código aberto feitos com TypeScript, Next.js, Kotlin e mais.",
     featured: "Projetos em Destaque",
     noProjectsFound: "Nenhum projeto encontrado",
     noProjectsFor: "com",
@@ -80,7 +87,8 @@ const pt: Dictionary = {
   bookmarks: {
     title: "Favoritos",
     metaTitle: "Favoritos",
-    metaDesc: "Links e recursos favoritos",
+    metaDesc:
+      "Links e recursos favoritos do Paxá: ferramentas, documentação, componentes e referências úteis para quem desenvolve para a web.",
     noBookmarksFound: "Nenhum favorito encontrado",
     noBookmarksFor: "para",
     seeAllBookmarks: "Ver todos os favoritos →",

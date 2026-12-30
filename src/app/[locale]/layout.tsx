@@ -5,9 +5,9 @@ import Footer from "@/components/Footer";
 import TopLoader from "@/components/TopLoader";
 import LocaleDetector from "@/components/LocaleDetector";
 import type { Metadata } from "next";
-import { locales, type Locale, defaultLocale, getBaseUrl } from "@/i18n/config";
+import { locales, type Locale, defaultLocale } from "@/i18n/config";
 import { getDictionary } from "@/i18n";
-import { ogImage } from "@/lib/og";
+import { pageMetadata } from "@/lib/og";
 import { preferencesScript } from "@/lib/preferences";
 import "../globals.css";
 
@@ -22,27 +22,12 @@ export async function generateMetadata({
     locales.includes(locale as Locale) ? locale : defaultLocale
   ) as Locale;
   const dict = await getDictionary(safeLocale);
-  const ogLocale = safeLocale === "pt" ? "pt_BR" : "en_US";
 
-  return {
-    title: "Paxá",
-    description: dict.home.tagline,
-    openGraph: {
-      title: "Paxá",
-      description: dict.home.tagline,
-      url: getBaseUrl(safeLocale),
-      siteName: "Paxá",
-      images: [ogImage],
-      locale: ogLocale,
-      type: "website",
-    },
-    twitter: {
-      card: "summary_large_image",
-      title: "Paxá",
-      description: dict.home.tagline,
-      images: [ogImage],
-    },
-  };
+  return pageMetadata({
+    locale: safeLocale,
+    title: dict.home.metaTitle,
+    description: dict.home.metaDesc,
+  });
 }
 
 export function generateStaticParams() {

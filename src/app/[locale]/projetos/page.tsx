@@ -4,6 +4,7 @@ import SectionImage from "@/components/SectionImage";
 import { getProjects, getAllTechs } from "@/actions/projects";
 import { getDictionary } from "@/i18n";
 import type { Locale } from "@/i18n/config";
+import { pageMetadata } from "@/lib/og";
 import { ActiveFilters, PillCloud, Stats } from "@/components/FilterSidebar";
 
 export async function generateMetadata({
@@ -14,10 +15,12 @@ export async function generateMetadata({
   const { locale: rawLocale } = await params;
   const locale = rawLocale as Locale;
   const dict = await getDictionary(locale);
-  return {
+  return pageMetadata({
+    locale,
+    path: "/projetos",
     title: dict.projects.metaTitle,
     description: dict.projects.metaDesc,
-  };
+  });
 }
 
 export default async function ProjectsPage({

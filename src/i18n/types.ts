@@ -28,6 +28,8 @@ export interface Dictionary {
     home: string;
   };
   home: {
+    metaTitle: string;
+    metaDesc: string;
     tagline: string;
     p1: string;
     p1Nomad: string;
