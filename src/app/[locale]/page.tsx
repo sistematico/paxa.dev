@@ -67,7 +67,7 @@ export default async function Home({
             <>
               Minha jornada através das areias tecnológicas me fez mestre em{" "}
               <span className="text-accent font-semibold">
-                TypeScript, React, Go, Next.js, Vue, Svelte, Astro e muito mais
+                TypeScript, React, Go, Next.js, Vue, Svelte, Astro
               </span>
               , e guardião de segredos em{" "}
               <span className="text-accent font-semibold">
@@ -80,7 +80,7 @@ export default async function Home({
             <>
               My journey through the technological sands has made me a master of{" "}
               <span className="text-accent font-semibold">
-                TypeScript, React, Go, Next.js, Vue, Svelte, Astro, and more
+                TypeScript, React, Go, Next.js, Vue, Svelte, Astro
               </span>
               , and a keeper of secrets in{" "}
               <span className="text-accent font-semibold">
