@@ -1,6 +1,15 @@
 {
   "bookmarks": [
     {
+      "id": "perfvoidzero",
+      "title": "VoidZero Perf",
+      "description": "Upgrade your tooling",
+      "url": "https://perf.voidzero.dev/",
+      "category": "Tooling",
+      "tags": ["IA", "Vite"],
+      "featured": true
+    },
+    {
       "id": "awesomeselfhosted",
       "title": "Awesome Self Hosted",
       "description": "https://awesome-selfhosted.net/",
