@@ -6,6 +6,7 @@ import BackLink from "@/components/BackLink";
 import { formatDate } from "@/actions/posts";
 import { getCheatSheets } from "@/actions/cheatsheets";
 import { baseUrl } from "@/sitemap";
+import { ogImage } from "@/lib/og";
 
 export async function generateStaticParams() {
   const cheatsheets = getCheatSheets();
@@ -26,7 +27,6 @@ export async function generateMetadata({
     publishedAt: publishedTime,
     summary: description,
   } = cheatsheet.metadata;
-  const ogImage = `${baseUrl}/og?title=${encodeURIComponent(title)}`;
 
   return {
     title,
@@ -37,7 +37,7 @@ export async function generateMetadata({
       type: "article",
       publishedTime,
       url: `${baseUrl}/cheatsheets/${cheatsheet.slug}`,
-      images: [{ url: ogImage }],
+      images: [ogImage],
     },
     twitter: {
       card: "summary_large_image",

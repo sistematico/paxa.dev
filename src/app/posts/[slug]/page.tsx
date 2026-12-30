@@ -4,6 +4,7 @@ import Breadcrumb from "@/components/Breadcrumb";
 import PostViewCounter from "@/components/PostViewCounter";
 import { formatDate, getPosts } from "@/actions/posts";
 import { baseUrl } from "@/sitemap";
+import { ogImage } from "@/lib/og";
 import GiscusComments from "@/components/GiscusComments";
 
 export async function generateStaticParams() {
@@ -26,9 +27,7 @@ export async function generateMetadata({
     summary: description,
     image,
   } = post.metadata;
-  const ogImage = image
-    ? image
-    : `${baseUrl}/og?title=${encodeURIComponent(title)}`;
+  const previewImage = image ? { url: image } : ogImage;
 
   return {
     title,
@@ -39,17 +38,13 @@ export async function generateMetadata({
       type: "article",
       publishedTime,
       url: `${baseUrl}/posts/${post.slug}`,
-      images: [
-        {
-          url: ogImage,
-        },
-      ],
+      images: [previewImage],
     },
     twitter: {
       card: "summary_large_image",
       title,
       description,
-      images: [ogImage],
+      images: [previewImage],
     },
   };
 }
@@ -84,7 +79,7 @@ export default async function Post({
             description: post.metadata.summary,
             image: post.metadata.image
               ? `${baseUrl}${post.metadata.image}`
-              : `/og?title=${encodeURIComponent(post.metadata.title)}`,
+              : ogImage.url,
             url: `${baseUrl}/posts/${post.slug}`,
             author: {
               "@type": "Person",

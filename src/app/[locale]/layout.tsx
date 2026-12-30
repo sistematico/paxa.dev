@@ -7,6 +7,7 @@ import LocaleDetector from "@/components/LocaleDetector";
 import type { Metadata } from "next";
 import { locales, type Locale, defaultLocale, getBaseUrl } from "@/i18n/config";
 import { getDictionary } from "@/i18n";
+import { ogImage } from "@/lib/og";
 import { preferencesScript } from "@/lib/preferences";
 import "../globals.css";
 
@@ -31,16 +32,15 @@ export async function generateMetadata({
       description: dict.home.tagline,
       url: getBaseUrl(safeLocale),
       siteName: "Paxá",
-      images: [
-        {
-          url: "https://paxa.dev/images/favicon.png",
-          width: 256,
-          height: 256,
-          alt: "Paxá",
-        },
-      ],
+      images: [ogImage],
       locale: ogLocale,
       type: "website",
+    },
+    twitter: {
+      card: "summary_large_image",
+      title: "Paxá",
+      description: dict.home.tagline,
+      images: [ogImage],
     },
   };
 }

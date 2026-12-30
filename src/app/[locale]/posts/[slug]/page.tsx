@@ -6,6 +6,7 @@ import TableOfContents from "@/components/TableOfContents";
 import { formatDate, getPosts } from "@/actions/posts";
 import { extractHeadings } from "@/actions/headings";
 import { baseUrl } from "@/sitemap";
+import { ogImage } from "@/lib/og";
 import { getDictionary } from "@/i18n";
 import type { Locale } from "@/i18n/config";
 import { locales, getBaseUrl } from "@/i18n/config";
@@ -38,9 +39,7 @@ export async function generateMetadata({
     summary: description,
     image,
   } = post.metadata;
-  const ogImage = image
-    ? image
-    : `${baseUrl}/og?title=${encodeURIComponent(title)}`;
+  const previewImage = image ? { url: image } : ogImage;
 
   return {
     title,
@@ -51,13 +50,13 @@ export async function generateMetadata({
       type: "article",
       publishedTime,
       url: `${getBaseUrl(locale)}/posts/${post.slug}`,
-      images: [{ url: ogImage }],
+      images: [previewImage],
     },
     twitter: {
       card: "summary_large_image",
       title,
       description,
-      images: [ogImage],
+      images: [previewImage],
     },
   };
 }
@@ -98,7 +97,7 @@ export default async function Post({
             description: post.metadata.summary,
             image: post.metadata.image
               ? `${baseUrl}${post.metadata.image}`
-              : `/og?title=${encodeURIComponent(post.metadata.title)}`,
+              : ogImage.url,
             url: `${getBaseUrl(locale)}/posts/${post.slug}`,
             author: { "@type": "Person", name: "Paxá" },
           }),

@@ -3,7 +3,7 @@ import { CustomMDX } from "@/components/mdx-components";
 import Breadcrumb from "@/components/Breadcrumb";
 import { formatDate } from "@/actions/posts";
 import { getSnippets } from "@/actions/snippets";
-import { baseUrl } from "@/sitemap";
+import { ogImage } from "@/lib/og";
 import Link from "next/link";
 import BackLink from "@/components/BackLink";
 import { getDictionary } from "@/i18n";
@@ -36,7 +36,6 @@ export async function generateMetadata({
     publishedAt: publishedTime,
     summary: description,
   } = snippet.metadata;
-  const ogImage = `${baseUrl}/og?title=${encodeURIComponent(title)}`;
 
   return {
     title,
@@ -47,7 +46,7 @@ export async function generateMetadata({
       type: "article",
       publishedTime,
       url: `${getBaseUrl(locale)}/snippets/${snippet.slug}`,
-      images: [{ url: ogImage }],
+      images: [ogImage],
     },
     twitter: {
       card: "summary_large_image",

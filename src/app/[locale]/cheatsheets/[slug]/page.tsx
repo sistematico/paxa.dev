@@ -7,7 +7,7 @@ import TableOfContents from "@/components/TableOfContents";
 import { formatDate } from "@/actions/posts";
 import { getCheatSheets } from "@/actions/cheatsheets";
 import { extractHeadings } from "@/actions/headings";
-import { baseUrl } from "@/sitemap";
+import { ogImage } from "@/lib/og";
 import { getDictionary } from "@/i18n";
 import type { Locale } from "@/i18n/config";
 import { locales, getBaseUrl } from "@/i18n/config";
@@ -40,7 +40,6 @@ export async function generateMetadata({
     publishedAt: publishedTime,
     summary: description,
   } = cheatsheet.metadata;
-  const ogImage = `${baseUrl}/og?title=${encodeURIComponent(title)}`;
 
   return {
     title,
@@ -51,7 +50,7 @@ export async function generateMetadata({
       type: "article",
       publishedTime,
       url: `${getBaseUrl(locale)}/cheatsheets/${cheatsheet.slug}`,
-      images: [{ url: ogImage }],
+      images: [ogImage],
     },
     twitter: {
       card: "summary_large_image",
