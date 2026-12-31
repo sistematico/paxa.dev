@@ -232,41 +232,19 @@ body {
 
 /* ── Logo ── */
 .header-logo {
+  --logo-sand: #ffd08a;
   color: #cac1ba;
-  transition:
-    color 0.5s ease,
-    transform 0.5s cubic-bezier(0.22, 1, 0.36, 1);
+  transition: color 0.3s ease;
 }
 
 [data-theme="light"] .header-logo {
+  --logo-sand: #b98a4e;
   color: #4b423a;
 }
 
-/* Idle: the ring slowly warms up to the accent color and cools down */
-.logo-ring {
-  animation: logo-ring 8s ease-in-out infinite;
-}
-
-/* Hover/focus/touch: the whole logo takes the accent color */
+/* Same accent color the site name takes on hover */
 .group:is(:hover, :focus-visible, :active) .header-logo {
   color: var(--color-accent);
-  transform: scale(1.04);
-}
-
-@keyframes logo-ring {
-  50% {
-    fill: var(--color-accent);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .logo-ring {
-    animation: none;
-  }
-
-  .group:is(:hover, :focus-visible, :active) .header-logo {
-    transform: none;
-  }
 }
 
 /* ── Silhouette behind the whole site ── */

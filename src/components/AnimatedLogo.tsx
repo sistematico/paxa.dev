@@ -1,3 +1,7 @@
+"use client";
+
+import { useEffect, useRef } from "react";
+
 interface AnimatedLogoProps {
   alt?: string;
 }
@@ -8,20 +12,191 @@ const MAIN_PATH =
 const OUTER_PATH =
   "m 660.12836,320.78369 c -20.67047,-39.5939 -51.60651,-66.93439 -93.43061,-81.72653 -3.58166,-1.26676 -5.79693,-2.97495 -7.1582,-6.72099 -2.68359,-7.38491 -6.83813,-14.05103 -11.74805,-20.22385 -1.10101,-1.38422 -2.67736,-2.5291 -2.95007,-5.47862 16.1062,2.18673 31.12488,6.95256 45.59821,13.43355 39.85089,17.84471 70.14312,46.11289 90.88482,84.49971 36.85852,68.21423 23.22907,147.46591 -6.9657,189.5816 -2.06518,-2.2504 -1.97283,-5.25748 -2.82843,-7.8811 -1.97454,-6.05491 -4.22155,-11.99106 -8.27435,-16.96076 -2.03601,-2.49667 -1.81244,-4.56372 -0.56512,-7.2594 9.71631,-20.99847 14.57623,-43.21557 14.80719,-66.23938 0.26245,-26.17025 -5.34394,-51.20575 -17.36969,-75.02423 z";
 
-// Animations live in globals.css ("Logo"). Hover styles rely on the parent
-// link having the `group` class.
+const VIEW_W = 100;
+const VIEW_H = 104.65127;
+const PATH_SCALE = 0.26223625;
+const PATH_X = -84.500273;
+const PATH_Y = -48.525219;
+
+const DURATION = 1900;
+/** Share of the duration between the first and the last grain taking off */
+const STAGGER = 0.4;
+/** Canvas space around the logo, in CSS pixels, for the grains to fly in */
+const PAD = { left: 12, right: 110, y: 12 };
+
+interface Grain {
+  x: number;
+  y: number;
+  delay: number;
+  reach: number;
+  lift: number;
+  tint: number;
+}
+
+/** Rasterizes the logo and turns every opaque cell into a grain of sand. */
+function createGrains(width: number, height: number, dpr: number): Grain[] {
+  const buffer = document.createElement("canvas");
+  buffer.width = Math.round(width * dpr);
+  buffer.height = Math.round(height * dpr);
+  const ctx = buffer.getContext("2d", { willReadFrequently: true });
+  if (!ctx) return [];
+
+  // Same fit as the SVG's default preserveAspectRatio (xMidYMid meet)
+  const fit = Math.min(buffer.width / VIEW_W, buffer.height / VIEW_H);
+  ctx.translate(
+    (buffer.width - VIEW_W * fit) / 2,
+    (buffer.height - VIEW_H * fit) / 2,
+  );
+  ctx.scale(fit, fit);
+  ctx.transform(PATH_SCALE, 0, 0, PATH_SCALE, PATH_X, PATH_Y);
+  ctx.fill(new Path2D(MAIN_PATH));
+  ctx.fill(new Path2D(OUTER_PATH));
+
+  const { data } = ctx.getImageData(0, 0, buffer.width, buffer.height);
+  const step = Math.max(1, Math.round(dpr * 0.6));
+  const grains: Grain[] = [];
+  for (let y = 0; y < buffer.height; y += step) {
+    for (let x = 0; x < buffer.width; x += step) {
+      if (data[(y * buffer.width + x) * 4 + 3] < 110) continue;
+      // The wind blows from the left, so the right edge comes loose first
+      const edge = 1 - x / buffer.width;
+      grains.push({
+        x: x / dpr,
+        y: y / dpr,
+        delay: (edge * 0.75 + Math.random() * 0.25) * STAGGER,
+        reach: 18 + Math.random() ** 2 * 85,
+        lift: (Math.random() - 0.5) * 22,
+        tint: Math.floor(Math.random() * 3),
+      });
+    }
+  }
+  return grains;
+}
+
+// The logo turns to sand, is carried by the wind and settles back: once when
+// the page loads and again on hover/focus of the parent link. Colors live in
+// globals.css ("Logo") and rely on that link having the `group` class.
 export default function AnimatedLogo({ alt }: AnimatedLogoProps) {
+  const svgRef = useRef<SVGSVGElement>(null);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+
+  useEffect(() => {
+    const svg = svgRef.current;
+    const canvas = canvasRef.current;
+    const ctx = canvas?.getContext("2d");
+    if (!svg || !canvas || !ctx) return;
+
+    const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
+    let frame = 0;
+
+    const stop = () => {
+      cancelAnimationFrame(frame);
+      frame = 0;
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      svg.style.opacity = "";
+    };
+
+    const play = () => {
+      if (frame || reducedMotion.matches) return;
+      const { width, height } = svg.getBoundingClientRect();
+      if (!width || !height) return;
+
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const grains = createGrains(width, height, dpr);
+      if (!grains.length) return;
+
+      const canvasWidth = width + PAD.left + PAD.right;
+      const canvasHeight = height + PAD.y * 2;
+      canvas.width = Math.round(canvasWidth * dpr);
+      canvas.height = Math.round(canvasHeight * dpr);
+      canvas.style.width = `${canvasWidth}px`;
+      canvas.style.height = `${canvasHeight}px`;
+
+      const style = getComputedStyle(svg);
+      const tints = [
+        style.getPropertyValue("--color-accent"),
+        style.getPropertyValue("--color-accent-hover"),
+        style.getPropertyValue("--logo-sand"),
+      ];
+      const size = Math.max(1, Math.round(dpr * 0.6)) / dpr;
+      let start = 0;
+
+      const draw = (now: number) => {
+        start ||= now;
+        const time = (now - start) / DURATION;
+        if (time >= 1) {
+          stop();
+          return;
+        }
+
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.clearRect(0, 0, canvasWidth, canvasHeight);
+        ctx.translate(PAD.left, PAD.y);
+        svg.style.opacity = "0";
+        const restColor = style.color;
+
+        for (const grain of grains) {
+          const raw = (time - grain.delay) / (1 - STAGGER);
+          const local = Math.min(1, Math.max(0, raw));
+          // Smoothstep, so grains take off and land gently
+          const t = local * local * (3 - 2 * local);
+          const away = Math.sin(Math.PI * t);
+          // Out along one side of the loop, back along the other
+          const loop = Math.sin(2 * Math.PI * t);
+
+          ctx.globalAlpha = 1 - away * (0.25 + grain.reach / 200);
+          ctx.fillStyle = away < 0.06 ? restColor : tints[grain.tint];
+          ctx.fillRect(
+            grain.x + away * grain.reach,
+            grain.y + away * grain.lift - loop * (4 + grain.reach * 0.1),
+            size,
+            size,
+          );
+        }
+        frame = requestAnimationFrame(draw);
+      };
+      frame = requestAnimationFrame(draw);
+    };
+
+    const link = svg.closest("a");
+    const onFocus = () => {
+      if (link?.matches(":focus-visible")) play();
+    };
+    const intro = window.setTimeout(play, 500);
+    link?.addEventListener("pointerenter", play);
+    link?.addEventListener("focus", onFocus);
+
+    return () => {
+      window.clearTimeout(intro);
+      link?.removeEventListener("pointerenter", play);
+      link?.removeEventListener("focus", onFocus);
+      stop();
+    };
+  }, []);
+
   return (
-    <svg
-      viewBox="0 0 100 104.65127"
-      className="header-logo size-10 sm:size-11 shrink-0 overflow-visible"
-      role="img"
-      aria-label={alt}
-    >
-      <g transform="matrix(0.26223625,0,0,0.26223625,-84.500273,-48.525219)">
-        <path d={MAIN_PATH} fill="currentColor" />
-        <path d={OUTER_PATH} fill="currentColor" className="logo-ring" />
-      </g>
-    </svg>
+    <span className="relative shrink-0">
+      <svg
+        ref={svgRef}
+        viewBox={`0 0 ${VIEW_W} ${VIEW_H}`}
+        className="header-logo block size-10 sm:size-11 overflow-visible"
+        role="img"
+        aria-label={alt}
+      >
+        <g
+          transform={`matrix(${PATH_SCALE},0,0,${PATH_SCALE},${PATH_X},${PATH_Y})`}
+        >
+          <path d={MAIN_PATH} fill="currentColor" />
+          <path d={OUTER_PATH} fill="currentColor" />
+        </g>
+      </svg>
+      <canvas
+        ref={canvasRef}
+        width={0}
+        height={0}
+        className="pointer-events-none absolute max-w-none"
+        style={{ left: -PAD.left, top: -PAD.y }}
+      />
+    </span>
   );
 }
