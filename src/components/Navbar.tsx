@@ -11,8 +11,10 @@ import {
   Bookmark,
   FileText,
   SquareBottomDashedScissors,
+  type LucideIcon,
 } from "lucide-react";
 import type { Dictionary } from "@/i18n";
+import { SECTIONS, type Section } from "@/lib/sections";
 
 interface NavbarProps {
   dict?: Dictionary;
@@ -23,23 +25,19 @@ export default function Navbar({ dict }: NavbarProps) {
   const pathname = usePathname();
   const n = dict?.nav;
 
-  const navLinks = [
-    { name: n?.home ?? "Início", href: "/", icon: Home },
-    { name: n?.blog ?? "Blog", href: "/posts", icon: ScrollText },
-    { name: n?.projects ?? "Projetos", href: "/projetos", icon: HardHat },
-    {
-      name: n?.cheatsheets ?? "CheatSheets",
-      href: "/cheatsheets",
-      icon: FileText,
-    },
-    {
+  const links: Record<Section, { name: string; icon: LucideIcon }> = {
+    "/": { name: n?.home ?? "Início", icon: Home },
+    "/posts": { name: n?.blog ?? "Blog", icon: ScrollText },
+    "/projetos": { name: n?.projects ?? "Projetos", icon: HardHat },
+    "/cheatsheets": { name: n?.cheatsheets ?? "CheatSheets", icon: FileText },
+    "/snippets": {
       name: n?.snippets ?? "Snippets",
-      href: "/snippets",
       icon: SquareBottomDashedScissors,
     },
-    { name: n?.bookmarks ?? "Favoritos", href: "/favoritos", icon: Bookmark },
-    { name: n?.contact ?? "Contato", href: "/contato", icon: Mail },
-  ];
+    "/favoritos": { name: n?.bookmarks ?? "Favoritos", icon: Bookmark },
+    "/contato": { name: n?.contact ?? "Contato", icon: Mail },
+  };
+  const navLinks = SECTIONS.map((href) => ({ href, ...links[href] }));
 
   // Strip locale prefix for matching (e.g. /en/posts -> /posts)
   const cleanPath = pathname.replace(/^\/(pt|en)/, "") || "/";
@@ -55,7 +53,7 @@ export default function Navbar({ dict }: NavbarProps) {
       <button
         type="button"
         onClick={() => setIsOpen(!isOpen)}
-        className="md:hidden flex flex-col justify-center items-center w-9 h-9 rounded-md hover:bg-surface-alt/50 transition-colors"
+        className="lg:hidden flex flex-col justify-center items-center w-9 h-9 rounded-md hover:bg-surface-alt/50 transition-colors"
         aria-label="Toggle menu"
         aria-expanded={isOpen}
       >
@@ -78,7 +76,7 @@ export default function Navbar({ dict }: NavbarProps) {
 
       {/* Mobile Menu */}
       <nav
-        className={`md:hidden absolute left-0 right-0 top-full z-40 bg-background shadow-lg border-b border-border/50 px-4 flex flex-col gap-1 transition-all duration-300 ease-in-out ${
+        className={`lg:hidden absolute left-0 right-0 top-full z-40 bg-background shadow-lg border-b border-border/50 px-4 flex flex-col gap-1 transition-all duration-300 ease-in-out ${
           isOpen
             ? "visible max-h-[calc(100svh-4rem)] overflow-y-auto opacity-100 py-3"
             : "invisible max-h-0 overflow-hidden opacity-0 py-0"
@@ -112,7 +110,7 @@ export default function Navbar({ dict }: NavbarProps) {
       </nav>
 
       {/* Desktop Menu */}
-      <nav className="hidden md:flex flex-row items-center gap-1">
+      <nav className="hidden lg:flex flex-row items-center gap-1">
         {navLinks.map((link) => (
           <Link
             key={link.name}

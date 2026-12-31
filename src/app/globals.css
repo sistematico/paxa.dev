@@ -25,6 +25,14 @@
   --text-code: 1.0625rem;
 }
 
+/* Starting text size: 18px, or relative to the size set in the browser.
+   FontSwitcher overrides it once the visitor picks one */
+html {
+  font-size: 112.5%;
+  /* TouchGestures has its own pull to refresh */
+  overscroll-behavior-y: contain;
+}
+
 /* ── Light theme overrides ── */
 [data-theme="light"] {
   --color-foreground: #2b3039;
@@ -349,9 +357,94 @@ body {
   color: var(--color-background);
 }
 
+/* ── Build, nearly invisible in the corner; hovering shows date and time ── */
+/* Follows the bottom of the screen and comes to rest right above the footer */
+.build-label {
+  position: sticky;
+  bottom: 0.25rem;
+  align-self: flex-end;
+  /* Adds up to zero with its height, so it takes no space in the page */
+  margin: -0.875rem 0.375rem 0.25rem 0;
+  font-size: 0.625rem;
+  line-height: 1;
+  opacity: 0.15;
+  /* Only the version catches the mouse, not the hidden date beside it */
+  pointer-events: none;
+  transition: opacity 0.3s ease;
+}
+
+.build-time {
+  opacity: 0;
+  transition: opacity 0.3s ease;
+}
+
+.build-label:hover {
+  opacity: 0.8;
+}
+
+.build-label:hover .build-time {
+  opacity: 1;
+}
+
+/* Without a mouse there is no hover, so taps go through to the content */
+@media (hover: hover) {
+  .build-id {
+    cursor: default;
+    pointer-events: auto;
+  }
+}
+
+/* ── Pull to refresh (TouchGestures) ── */
+.pull-spinner {
+  --pull: 0;
+  position: fixed;
+  z-index: 60;
+  top: -2.75rem;
+  left: 50%;
+  padding: 0.5rem;
+  border: 1px solid var(--color-border);
+  border-radius: 50%;
+  background-color: var(--color-surface);
+  box-shadow: 0 4px 16px -4px rgb(0 0 0 / 0.35);
+  opacity: 0;
+  transform: translate(-50%, 0);
+  transition:
+    transform 0.25s ease,
+    opacity 0.25s ease;
+  pointer-events: none;
+}
+
+/* The ring closes as the finger goes down */
+.pull-spinner circle {
+  fill: none;
+  stroke: var(--color-accent);
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-dasharray: calc(var(--pull) * 75) 100;
+}
+
+.pull-spinner svg {
+  transform: rotate(calc(var(--pull) * 270deg - 90deg));
+}
+
+.pull-spinner[data-loading] svg {
+  animation: pull-spin 0.7s linear infinite;
+}
+
+@keyframes pull-spin {
+  from {
+    transform: rotate(180deg);
+  }
+  to {
+    transform: rotate(540deg);
+  }
+}
+
 /* ── Tech terms (home) ── */
 /* Underlined by a row of grains that the wind drags while the card is open */
 .tech-term {
+  color: var(--color-accent);
+  font-weight: 600;
   padding-bottom: 0.15em;
   border-radius: 2px;
   background:

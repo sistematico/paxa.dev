@@ -18,7 +18,10 @@ const fontSizes = [
 
 type FontSize = (typeof fontSizes)[number]["value"];
 
-const DEFAULT_SIZE: FontSize = "16px";
+/** Same size as `html` in globals.css, used until the visitor picks another */
+const DEFAULT_SIZE: FontSize = "18px";
+/** Older versions saved this one without the visitor choosing it */
+const LEGACY_DEFAULT: FontSize = "16px";
 
 export default function FontSwitcher() {
   const [size, setSize] = useState<FontSize>(DEFAULT_SIZE);
@@ -26,12 +29,13 @@ export default function FontSwitcher() {
   useEffect(() => {
     const stored = readPreference(FONT_SIZE_KEY);
     const match = fontSizes.find((f) => f.value === stored);
-    // Older versions saved the default without the user choosing it, so it
-    // must not be promoted to the shared cookie.
-    if (!match || match.value === DEFAULT_SIZE) return;
+    if (!match) return;
     setSize(match.value);
     document.documentElement.style.fontSize = match.value;
-    writePreference(FONT_SIZE_KEY, match.value);
+    // Respected, but not promoted to the shared cookie
+    if (match.value !== LEGACY_DEFAULT) {
+      writePreference(FONT_SIZE_KEY, match.value);
+    }
   }, []);
 
   function cycle() {
@@ -42,7 +46,7 @@ export default function FontSwitcher() {
     writePreference(FONT_SIZE_KEY, next);
   }
 
-  const currentLabel = fontSizes.find((f) => f.value === size)?.label ?? "M";
+  const currentLabel = fontSizes.find((f) => f.value === size)?.label ?? "L";
 
   return (
     <button

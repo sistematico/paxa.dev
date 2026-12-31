@@ -3,6 +3,7 @@ import { ThemeProvider } from "@/contexts/ThemeContext";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
 import TopLoader from "@/components/TopLoader";
+import TouchGestures from "@/components/TouchGestures";
 import LocaleDetector from "@/components/LocaleDetector";
 import type { Metadata } from "next";
 import { locales, type Locale, defaultLocale } from "@/i18n/config";
@@ -48,6 +49,12 @@ export default async function LocaleLayout({
   ) as Locale;
   const dict = await getDictionary(safeLocale);
   const htmlLang = safeLocale === "pt" ? "pt-BR" : "en";
+  // Fixed time zone, or it would be the one of the server
+  const buildTime = new Date(process.env.BUILD_TIME!).toLocaleString(htmlLang, {
+    dateStyle: "medium",
+    timeStyle: "short",
+    timeZone: "America/Campo_Grande",
+  });
 
   return (
     <html lang={htmlLang} data-theme="dark" suppressHydrationWarning>
@@ -74,13 +81,18 @@ export default async function LocaleLayout({
         <div aria-hidden="true" className="paxa-watermark" />
         <LocaleDetector locale={safeLocale} />
         <TopLoader color="var(--color-accent)" showSpinner={true} />
+        <TouchGestures />
         <ThemeProvider>
           <AudioPlayerProvider>
-            <div className="flex flex-col min-h-screen">
+            <div className="flex flex-col min-h-screen overflow-x-clip">
               <Header locale={safeLocale} dict={dict} />
               <main className="flex-1 container mx-auto px-1 md:px-4">
                 {children}
               </main>
+              <div aria-hidden="true" className="build-label">
+                <span className="build-time">{buildTime} · </span>
+                <span className="build-id">{process.env.BUILD_LABEL}</span>
+              </div>
               <Footer dict={dict} />
             </div>
           </AudioPlayerProvider>
