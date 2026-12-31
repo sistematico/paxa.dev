@@ -19,6 +19,8 @@ const PATH_X = -84.500273;
 const PATH_Y = -48.525219;
 
 const DURATION = 1900;
+/** Pause between the start of one run and the next */
+const REPEAT_EVERY = 12000;
 /** Share of the duration between the first and the last grain taking off */
 const STAGGER = 0.4;
 /** Canvas space around the logo, in CSS pixels, for the grains to fly in */
@@ -30,7 +32,6 @@ interface Grain {
   delay: number;
   reach: number;
   lift: number;
-  tint: number;
 }
 
 /** Rasterizes the logo and turns every opaque cell into a grain of sand. */
@@ -66,16 +67,15 @@ function createGrains(width: number, height: number, dpr: number): Grain[] {
         delay: (edge * 0.75 + Math.random() * 0.25) * STAGGER,
         reach: 18 + Math.random() ** 2 * 85,
         lift: (Math.random() - 0.5) * 22,
-        tint: Math.floor(Math.random() * 3),
       });
     }
   }
   return grains;
 }
 
-// The logo turns to sand, is carried by the wind and settles back: once when
-// the page loads and again on hover/focus of the parent link. Colors live in
-// globals.css ("Logo") and rely on that link having the `group` class.
+// The logo turns to sand, is carried by the wind and settles back: when the
+// page loads, from time to time after that, and on hover/focus of the parent
+// link. The grains use the logo's own color, set in globals.css ("Logo").
 export default function AnimatedLogo({ alt }: AnimatedLogoProps) {
   const svgRef = useRef<SVGSVGElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -113,11 +113,6 @@ export default function AnimatedLogo({ alt }: AnimatedLogoProps) {
       canvas.style.height = `${canvasHeight}px`;
 
       const style = getComputedStyle(svg);
-      const tints = [
-        style.getPropertyValue("--color-accent"),
-        style.getPropertyValue("--color-accent-hover"),
-        style.getPropertyValue("--logo-sand"),
-      ];
       const size = Math.max(1, Math.round(dpr * 0.6)) / dpr;
       let start = 0;
 
@@ -133,7 +128,7 @@ export default function AnimatedLogo({ alt }: AnimatedLogoProps) {
         ctx.clearRect(0, 0, canvasWidth, canvasHeight);
         ctx.translate(PAD.left, PAD.y);
         svg.style.opacity = "0";
-        const restColor = style.color;
+        ctx.fillStyle = style.color;
 
         for (const grain of grains) {
           const raw = (time - grain.delay) / (1 - STAGGER);
@@ -145,7 +140,6 @@ export default function AnimatedLogo({ alt }: AnimatedLogoProps) {
           const loop = Math.sin(2 * Math.PI * t);
 
           ctx.globalAlpha = 1 - away * (0.25 + grain.reach / 200);
-          ctx.fillStyle = away < 0.06 ? restColor : tints[grain.tint];
           ctx.fillRect(
             grain.x + away * grain.reach,
             grain.y + away * grain.lift - loop * (4 + grain.reach * 0.1),
@@ -163,11 +157,15 @@ export default function AnimatedLogo({ alt }: AnimatedLogoProps) {
       if (link?.matches(":focus-visible")) play();
     };
     const intro = window.setTimeout(play, 500);
+    const repeat = window.setInterval(() => {
+      if (!document.hidden) play();
+    }, REPEAT_EVERY);
     link?.addEventListener("pointerenter", play);
     link?.addEventListener("focus", onFocus);
 
     return () => {
       window.clearTimeout(intro);
+      window.clearInterval(repeat);
       link?.removeEventListener("pointerenter", play);
       link?.removeEventListener("focus", onFocus);
       stop();

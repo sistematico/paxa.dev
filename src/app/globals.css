@@ -232,19 +232,11 @@ body {
 
 /* ── Logo ── */
 .header-logo {
-  --logo-sand: #ffd08a;
   color: #cac1ba;
-  transition: color 0.3s ease;
 }
 
 [data-theme="light"] .header-logo {
-  --logo-sand: #b98a4e;
   color: #4b423a;
-}
-
-/* Same accent color the site name takes on hover */
-.group:is(:hover, :focus-visible, :active) .header-logo {
-  color: var(--color-accent);
 }
 
 /* ── Silhouette behind the whole site ── */

@@ -37,7 +37,7 @@ export default function Footer({ dict }: FooterProps) {
             place. To bring it back, drop `hidden` and the carousel. */}
         {/* <HomepageViewCounter hidden /> */}
         <TaglineCarousel taglines={dict.footer.taglines} />
-        <div className="flex items-center gap-3">
+        <div className="flex h-5 items-center gap-3">
           <a
             className="text-muted hover:text-foreground transition-colors"
             href="https://reddit.com/u/lsbrum"

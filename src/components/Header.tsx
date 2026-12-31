@@ -19,9 +19,9 @@ export default function Header({ locale = "pt", dict }: HeaderProps) {
   return (
     <header className="sticky z-50 top-0 bg-background/50 backdrop-blur-sm border-b border-border/50">
       <div className="relative flex items-center gap-2 container mx-auto px-4 py-3">
-        <Link href={homeHref} className="mr-auto flex items-center gap-3 group">
+        <Link href={homeHref} className="mr-auto flex items-center gap-3">
           <AnimatedLogo alt={n?.title} />
-          <span className="text-lg font-semibold text-foreground tracking-tight group-hover:text-accent transition-colors">
+          <span className="text-lg font-semibold text-foreground tracking-tight">
             {n?.title}
           </span>
         </Link>

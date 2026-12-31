@@ -116,7 +116,7 @@ export default function Narration({
   return (
     <section
       aria-label={labels.title}
-      className="mt-8 flex w-full max-w-sm items-center gap-2.5 rounded-xl border border-border/50 bg-background-alt/70 py-1.5 pr-1.5 pl-2"
+      className="mx-auto mt-8 flex w-full max-w-sm items-center md:mx-0 gap-2.5 rounded-xl border border-border/50 bg-background-alt/70 py-1.5 pr-1.5 pl-2"
     >
       <button
         type="button"
