@@ -1,3 +1,26 @@
+export type TechName =
+  | "TypeScript"
+  | "React"
+  | "Go"
+  | "Next.js"
+  | "Vue"
+  | "Svelte"
+  | "Astro"
+  | "Docker"
+  | "Git"
+  | "Node.js"
+  | "Bun"
+  | "Linux"
+  | "Shell Script"
+  | "Python"
+  | "Rust";
+
+export interface TechInfo {
+  /** What it is, in two or three words */
+  kind: string;
+  text: string;
+}
+
 export interface Dictionary {
   base: {
     title: string;
@@ -40,6 +63,7 @@ export interface Dictionary {
     p5: string;
     exploreProjects: string;
     sendMessage: string;
+    tech: Record<TechName, TechInfo>;
     narration: {
       title: string;
       play: string;

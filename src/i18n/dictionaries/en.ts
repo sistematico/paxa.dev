@@ -43,6 +43,68 @@ const en: Dictionary = {
     p5: "Welcome to the Paxá's digital tent — where every line of code tells a story.",
     exploreProjects: "Explore Projects",
     sendMessage: "Send Message",
+    tech: {
+      TypeScript: {
+        kind: "Programming language",
+        text: "JavaScript with types: it catches mistakes in the editor, before the code reaches the browser.",
+      },
+      React: {
+        kind: "UI library",
+        text: "Builds screens out of components that update themselves whenever the data changes.",
+      },
+      Go: {
+        kind: "Programming language",
+        text: "Born at Google: simple, compiled and made for servers that handle many people at once.",
+      },
+      "Next.js": {
+        kind: "Web framework",
+        text: "Takes React to the server, with routing, rendering and optimizations built in.",
+      },
+      Vue: {
+        kind: "UI framework",
+        text: "Progressive: it can liven up a corner of a page or power the entire application.",
+      },
+      Svelte: {
+        kind: "UI framework",
+        text: "Does the heavy lifting at build time and ships lean JavaScript to the browser.",
+      },
+      Astro: {
+        kind: "Web framework",
+        text: "Made for content sites: it sends ready-made HTML and only the JavaScript you need.",
+      },
+      Docker: {
+        kind: "Container platform",
+        text: "Packs an application with everything it needs to run the same on any machine.",
+      },
+      Git: {
+        kind: "Version control",
+        text: "Keeps the history of the code and lets you travel back in time. Created by Linus Torvalds.",
+      },
+      "Node.js": {
+        kind: "Runtime",
+        text: "Runs JavaScript outside the browser, on servers and in command-line tools.",
+      },
+      Bun: {
+        kind: "Runtime",
+        text: "A JavaScript runtime, package manager, bundler and test runner in a single fast program.",
+      },
+      Linux: {
+        kind: "Operating system",
+        text: "The free kernel behind servers, Android phones and supercomputers.",
+      },
+      "Shell Script": {
+        kind: "Scripting language",
+        text: "Terminal commands gathered in a file to automate system tasks.",
+      },
+      Python: {
+        kind: "Programming language",
+        text: "Readable and versatile: from small scripts to data science and artificial intelligence.",
+      },
+      Rust: {
+        kind: "Programming language",
+        text: "Low-level performance with memory safety enforced by the compiler.",
+      },
+    },
     narration: {
       title: "Narration",
       play: "Play narration",

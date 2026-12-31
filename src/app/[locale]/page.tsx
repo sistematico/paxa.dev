@@ -1,9 +1,12 @@
+import { Fragment } from "react";
 import Link from "next/link";
 import FloatingPaxa from "@/components/FloatingPaxa";
 import Narration from "@/components/Narration";
+import TechTerm from "@/components/TechTerm";
 import narration from "@/data/narration.json";
 import { getDictionary } from "@/i18n";
 import type { Locale } from "@/i18n/config";
+import type { TechName } from "@/i18n/types";
 
 export default async function Home({
   params,
@@ -14,6 +17,14 @@ export default async function Home({
   const locale = rawLocale as Locale;
   const dict = await getDictionary(locale);
   const d = dict.home;
+  const tech = (name: TechName) => <TechTerm name={name} info={d.tech[name]} />;
+  const techList = (names: TechName[], lastSeparator = ", ") =>
+    names.map((name, index) => (
+      <Fragment key={name}>
+        {index > 0 && (index === names.length - 1 ? lastSeparator : ", ")}
+        {tech(name)}
+      </Fragment>
+    ));
 
   return (
     <div className="max-w-4xl lg:max-w-7xl mx-auto px-4 py-3 md:py-8 grid items-center gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,24rem)] lg:gap-12 xl:grid-cols-[minmax(0,1fr)_minmax(0,30rem)] xl:gap-16">
@@ -54,7 +65,7 @@ export default async function Home({
               <>
                 Há mais de{" "}
                 <span className="font-bold text-accent">{d.p2Decades}</span>,
-                navego pelos desertos do Linux (desde 1999), dominando
+                navego pelos desertos do {tech("Linux")} (desde 1999), dominando
                 tempestades de servidores e arquitetando caravanas de aplicações
                 que cruzam do frontend ao backend sem perder uma gota de
                 performance.
@@ -63,9 +74,10 @@ export default async function Home({
               <>
                 For over{" "}
                 <span className="font-bold text-accent">{d.p2Decades}</span>,
-                I&apos;ve navigated the Linux deserts (since 1999), mastering
-                server storms and architecting application caravans that cross
-                from frontend to backend without losing a drop of performance.
+                I&apos;ve navigated the {tech("Linux")} deserts (since 1999),
+                mastering server storms and architecting application caravans
+                that cross from frontend to backend without losing a drop of
+                performance.
               </>
             )}
           </p>
@@ -75,29 +87,46 @@ export default async function Home({
               <>
                 Minha jornada através das areias tecnológicas me fez mestre em{" "}
                 <span className="text-accent font-semibold">
-                  TypeScript, React, Go, Next.js, Vue, Svelte, Astro
+                  {techList([
+                    "TypeScript",
+                    "React",
+                    "Go",
+                    "Next.js",
+                    "Vue",
+                    "Svelte",
+                    "Astro",
+                  ])}
                 </span>
                 , e guardião de segredos em{" "}
                 <span className="text-accent font-semibold">
-                  Docker, Git, Node.js e Bun
+                  {techList(["Docker", "Git", "Node.js", "Bun"], " e ")}
                 </span>
-                . Como um verdadeiro Paxá do código, comando meus domínios com
-                Shell Script, Python, e até mesmo exploro as terras de Rust e
-                Go.
+                . Como um verdadeiro Paxá do código, comando meus domínios com{" "}
+                {tech("Shell Script")}, {tech("Python")}, e até mesmo exploro as
+                terras de {tech("Rust")} e {tech("Go")}.
               </>
             ) : (
               <>
                 My journey through the technological sands has made me a master
                 of{" "}
                 <span className="text-accent font-semibold">
-                  TypeScript, React, Go, Next.js, Vue, Svelte, Astro
+                  {techList([
+                    "TypeScript",
+                    "React",
+                    "Go",
+                    "Next.js",
+                    "Vue",
+                    "Svelte",
+                    "Astro",
+                  ])}
                 </span>
                 , and a keeper of secrets in{" "}
                 <span className="text-accent font-semibold">
-                  Docker, Git, Node.js and Bun
+                  {techList(["Docker", "Git", "Node.js", "Bun"], " and ")}
                 </span>
-                . Like a true Paxá of code, I command my domains with Shell
-                Script, Python, and even explore the lands of Rust and Go.
+                . Like a true Paxá of code, I command my domains with{" "}
+                {tech("Shell Script")}, {tech("Python")}, and even explore the
+                lands of {tech("Rust")} and {tech("Go")}.
               </>
             )}
           </p>

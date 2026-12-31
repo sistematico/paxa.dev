@@ -43,6 +43,68 @@ const pt: Dictionary = {
     p5: "Bem-vindo à tenda digital do Paxá — onde cada linha de código conta uma história.",
     exploreProjects: "Explorar Projetos",
     sendMessage: "Enviar Mensagem",
+    tech: {
+      TypeScript: {
+        kind: "Linguagem de programação",
+        text: "JavaScript com tipos: aponta os erros ainda no editor, antes de o código chegar ao navegador.",
+      },
+      React: {
+        kind: "Biblioteca de interfaces",
+        text: "Monta telas a partir de componentes que se atualizam sozinhos quando os dados mudam.",
+      },
+      Go: {
+        kind: "Linguagem de programação",
+        text: "Criada no Google: simples, compilada e feita para servidores que atendem muita gente ao mesmo tempo.",
+      },
+      "Next.js": {
+        kind: "Framework web",
+        text: "Leva o React ao servidor, com rotas, renderização e otimizações já prontas.",
+      },
+      Vue: {
+        kind: "Framework de interfaces",
+        text: "Progressivo: serve para dar vida a um trecho da página ou para construir a aplicação inteira.",
+      },
+      Svelte: {
+        kind: "Framework de interfaces",
+        text: "Faz o trabalho pesado na compilação e entrega ao navegador um JavaScript enxuto.",
+      },
+      Astro: {
+        kind: "Framework web",
+        text: "Feito para sites de conteúdo: envia HTML pronto e só o JavaScript necessário.",
+      },
+      Docker: {
+        kind: "Plataforma de contêineres",
+        text: "Empacota a aplicação com tudo de que ela precisa para rodar igual em qualquer máquina.",
+      },
+      Git: {
+        kind: "Controle de versão",
+        text: "Guarda a história do código e permite voltar no tempo. Criado por Linus Torvalds.",
+      },
+      "Node.js": {
+        kind: "Ambiente de execução",
+        text: "Executa JavaScript fora do navegador, em servidores e ferramentas de linha de comando.",
+      },
+      Bun: {
+        kind: "Ambiente de execução",
+        text: "Reúne runtime, gerenciador de pacotes, bundler e testes de JavaScript em um só programa veloz.",
+      },
+      Linux: {
+        kind: "Sistema operacional",
+        text: "O kernel livre que move servidores, celulares Android e supercomputadores.",
+      },
+      "Shell Script": {
+        kind: "Linguagem de script",
+        text: "Comandos do terminal reunidos em um arquivo para automatizar tarefas do sistema.",
+      },
+      Python: {
+        kind: "Linguagem de programação",
+        text: "Legível e versátil: vai de pequenos scripts à ciência de dados e à inteligência artificial.",
+      },
+      Rust: {
+        kind: "Linguagem de programação",
+        text: "Desempenho de baixo nível com segurança de memória garantida pelo compilador.",
+      },
+    },
     narration: {
       title: "Ouça esta página",
       play: "Ouvir a narração",
