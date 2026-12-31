@@ -80,6 +80,7 @@ export interface Dictionary {
     noPostsFound: string;
     noPostsFor: string;
     seeAllPosts: string;
+    relatedPosts: string;
   };
   snippets: {
     title: string;

@@ -1,0 +1,1520 @@
+---
+title: "Como criar um agregador de imóveis com Bun, Vue, Vite e Go"
+publishedAt: "2026-12-31"
+summary: "Guia completo para construir um site profissional: front-end em Vue 3 com Vite e Bun, API em Go com a biblioteca padrão, SQLite ou PostgreSQL, importação de anúncios, testes e deploy."
+category: "Desenvolvimento"
+tags: ["bun", "vue", "vite", "go", "postgresql", "sqlite", "typescript", "tailwind"]
+---
+
+Um agregador de imóveis reúne anúncios de várias fontes, padroniza os dados e oferece uma busca única. É um bom projeto para aprender a stack inteira: tem importação periódica, banco de dados, API, filtros, paginação e deploy.
+
+Neste guia vamos construir:
+
+- um importador em Go que lê feeds de parceiros e mantém os anúncios atualizados;
+- uma API REST com busca sem acento, filtros, ordenação e paginação;
+- um front-end em Vue 3 com os filtros guardados na URL;
+- um banco que pode ser SQLite ou PostgreSQL, com o mesmo código;
+- testes e deploy com systemd e Nginx.
+
+## Versões utilizadas
+
+Versões estáveis em 31 de dezembro de 2026:
+
+| Ferramenta | Versão | Papel |
+| --- | --- | --- |
+| Bun | 1.5.0 | Gerenciador de pacotes e executor de scripts |
+| Vue | 3.5.48 | Interface |
+| Vue Router | 5.7.7 | Rotas do front-end |
+| Vite | 8.4.6 | Servidor de desenvolvimento e build |
+| Tailwind CSS | 4.3.5 | Estilos |
+| Go | 1.27.5 | API e importador |
+| SQLite | driver modernc 1.64.0 | Banco padrão |
+| PostgreSQL | 19.0 | Banco alternativo |
+
+> O `create-vue` ainda instala o TypeScript 6.0, embora o 7.1 já exista. Mantenha a versão escolhida por ele até o modelo oficial mudar.
+
+## Arquitetura
+
+```text
+Feeds dos parceiros
+        │  a cada hora
+        ▼
+Importador (Go) ──► SQLite ou PostgreSQL ◄── API (Go)
+                                               ▲
+                                               │ /api
+Navegador ──► Nginx ──► arquivos do Vue ───────┘
+```
+
+O importador e a API rodam no mesmo binário. O navegador acessa tudo pelo mesmo domínio, então não é preciso configurar CORS.
+
+```text
+imoveis/
+├── api/
+│   ├── cmd/api/main.go          # inicialização
+│   └── internal/
+│       ├── database/            # conexão e migrações
+│       ├── listing/             # regras e consultas
+│       ├── ingest/              # importação dos feeds
+│       └── httpapi/             # rotas HTTP
+├── web/                         # Vue + Vite
+├── feed/server.ts               # parceiro simulado
+└── deploy/                      # Nginx e systemd
+```
+
+A divisão entre `cmd` e `internal` segue a recomendação oficial do Go para servidores: o que está em `internal` não pode ser importado por outros módulos.
+
+### SQLite ou PostgreSQL
+
+| Situação | Escolha |
+| --- | --- |
+| Um servidor, muita leitura, pouca escrita | SQLite |
+| Várias instâncias da API ou muitas escritas simultâneas | PostgreSQL |
+| Busca geográfica (PostGIS) ou textual avançada | PostgreSQL |
+
+O SQLite aceita um escritor por vez, o que não atrapalha um site que importa anúncios de hora em hora. Começaremos por ele, porque não exige instalar nada. A troca é feita por uma variável de ambiente.
+
+## 1. Prepare o projeto
+
+Instale o [Bun](https://bun.com/docs/installation) e o [Go](https://go.dev/doc/install). O Vue também pede o Node.js 22.18+ ou 24.12+, usado por padrão pelas ferramentas do Vite.
+
+```bash
+mkdir imoveis && cd imoveis
+mkdir -p api feed deploy
+
+cd api
+go mod init imoveis/api
+mkdir -p cmd/api internal/{database/migrations,listing,ingest,httpapi}
+go get github.com/jackc/pgx/v5@latest modernc.org/sqlite@latest \
+  github.com/pressly/goose/v3@latest golang.org/x/text@latest
+cd ..
+
+bun create vue@latest web --ts --router --vitest --bare
+cd web
+bun install
+bun add -d tailwindcss @tailwindcss/vite
+rm src/__tests__/App.spec.ts
+cd ..
+```
+
+São poucas dependências no backend: os dois drivers de banco, o goose para as migrações e o `x/text` para remover acentos. As rotas ficam com o `net/http`, que desde o Go 1.22 entende método e parâmetros no caminho.
+
+## 2. Crie o banco
+
+O preço é guardado em centavos, como inteiro, para evitar erros de arredondamento. A restrição `UNIQUE (source, external_id)` identifica cada anúncio dentro da sua fonte e impede duplicatas.
+
+`api/internal/database/migrations/00001_create_listings.sql`
+
+```sql
+-- +goose Up
+CREATE TABLE listings (
+    id            TEXT      PRIMARY KEY,
+    source        TEXT      NOT NULL,
+    external_id   TEXT      NOT NULL,
+    url           TEXT      NOT NULL,
+    title         TEXT      NOT NULL,
+    type          TEXT      NOT NULL CHECK (type IN ('apartment', 'house', 'land')),
+    city          TEXT      NOT NULL,
+    state         TEXT      NOT NULL,
+    neighborhood  TEXT      NOT NULL,
+    price_cents   BIGINT    NOT NULL CHECK (price_cents > 0),
+    bedrooms      INTEGER   NOT NULL,
+    area_m2       INTEGER   NOT NULL,
+    image_url     TEXT      NOT NULL,
+    search_text   TEXT      NOT NULL,
+    last_seen_at  TIMESTAMP NOT NULL,
+    UNIQUE (source, external_id)
+);
+
+CREATE INDEX listings_price_idx ON listings (price_cents);
+CREATE INDEX listings_type_price_idx ON listings (type, price_cents);
+
+-- +goose Down
+DROP TABLE listings;
+```
+
+O próximo arquivo abre a conexão e aplica as migrações pendentes. O `go:embed` coloca os arquivos SQL dentro do binário.
+
+`api/internal/database/database.go`
+
+```go
+// Package database opens the connection and applies the migrations.
+package database
+
+import (
+	"context"
+	"database/sql"
+	"embed"
+	"fmt"
+	"io/fs"
+	"strings"
+
+	_ "github.com/jackc/pgx/v5/stdlib"
+	"github.com/pressly/goose/v3"
+	_ "modernc.org/sqlite"
+)
+
+//go:embed migrations/*.sql
+var migrations embed.FS
+
+const sqliteOptions = "?_pragma=busy_timeout(5000)&_pragma=journal_mode(WAL)" +
+	"&_time_format=sqlite&_txlock=immediate"
+
+// Open accepts a postgres:// URL or the path of a SQLite file.
+func Open(ctx context.Context, url string) (*sql.DB, error) {
+	driver, dsn, dialect := "sqlite", "file:"+url+sqliteOptions, goose.DialectSQLite3
+	if strings.HasPrefix(url, "postgres://") {
+		driver, dsn, dialect = "pgx", url, goose.DialectPostgres
+	}
+
+	db, err := sql.Open(driver, dsn)
+	if err != nil {
+		return nil, fmt.Errorf("open database: %w", err)
+	}
+	if err := migrate(ctx, db, dialect); err != nil {
+		db.Close()
+		return nil, fmt.Errorf("migrate: %w", err)
+	}
+	return db, nil
+}
+
+func migrate(ctx context.Context, db *sql.DB, dialect goose.Dialect) error {
+	files, err := fs.Sub(migrations, "migrations")
+	if err != nil {
+		return err
+	}
+	provider, err := goose.NewProvider(dialect, db, files)
+	if err != nil {
+		return err
+	}
+	_, err = provider.Up(ctx)
+	return err
+}
+```
+
+O modo WAL permite ler enquanto há uma escrita em andamento, e o `busy_timeout` faz uma escrita esperar a anterior em vez de falhar.
+
+## 3. Modele o anúncio
+
+Dados externos não são confiáveis. A validação também confere o esquema das URLs: sem isso, um feed poderia enviar um link `javascript:` e executar código no navegador do visitante.
+
+`api/internal/listing/listing.go`
+
+```go
+// Package listing holds the domain: what a listing is and how it is stored.
+package listing
+
+import (
+	"errors"
+	"fmt"
+	"net/url"
+	"strings"
+	"unicode"
+
+	"golang.org/x/text/runes"
+	"golang.org/x/text/transform"
+	"golang.org/x/text/unicode/norm"
+)
+
+type Listing struct {
+	ID           string `json:"id"`
+	Source       string `json:"source"`
+	ExternalID   string `json:"externalId"`
+	URL          string `json:"url"`
+	Title        string `json:"title"`
+	Type         string `json:"type"`
+	City         string `json:"city"`
+	State        string `json:"state"`
+	Neighborhood string `json:"neighborhood"`
+	PriceCents   int64  `json:"priceCents"`
+	Bedrooms     int    `json:"bedrooms"`
+	AreaM2       int    `json:"areaM2"`
+	ImageURL     string `json:"imageUrl"`
+}
+
+// Validate rejects bad data before it reaches the database.
+func (l Listing) Validate() error {
+	switch {
+	case l.ExternalID == "" || l.Title == "" || l.City == "":
+		return errors.New("externalId, title and city are required")
+	case !ValidType(l.Type):
+		return fmt.Errorf("invalid type %q", l.Type)
+	case l.PriceCents <= 0 || l.Bedrooms < 0 || l.AreaM2 < 0:
+		return errors.New("invalid price, bedrooms or area")
+	case !isWebURL(l.URL):
+		return fmt.Errorf("invalid url %q", l.URL)
+	case l.ImageURL != "" && !isWebURL(l.ImageURL):
+		return fmt.Errorf("invalid image url %q", l.ImageURL)
+	}
+	return nil
+}
+
+func ValidType(t string) bool {
+	return t == "apartment" || t == "house" || t == "land"
+}
+
+func isWebURL(raw string) bool {
+	u, err := url.Parse(raw)
+	return err == nil && (u.Scheme == "https" || u.Scheme == "http") && u.Host != ""
+}
+
+// normalize lowercases and strips accents, so "sao" finds "São".
+func normalize(s string) string {
+	t := transform.Chain(norm.NFD, runes.Remove(runes.In(unicode.Mn)), norm.NFC)
+	out, _, err := transform.String(t, s)
+	if err != nil {
+		out = s
+	}
+	return strings.ToLower(out)
+}
+```
+
+## 4. Escreva as consultas
+
+Três cuidados importantes neste arquivo:
+
+- os valores do usuário sempre viajam como parâmetros (`$1`, `$2`), nunca dentro do texto SQL;
+- a ordenação sai de uma lista fixa, já que `ORDER BY` não aceita parâmetros;
+- a sincronização acontece em uma transação, então o visitante nunca vê uma importação pela metade.
+
+`api/internal/listing/store.go`
+
+```go
+package listing
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+	"fmt"
+	"strings"
+	"time"
+	"uuid"
+)
+
+var ErrNotFound = errors.New("listing not found")
+
+const columns = `id, source, external_id, url, title, type, city, state,
+	neighborhood, price_cents, bedrooms, area_m2, image_url`
+
+// orderBy is an allowlist: user input never reaches the SQL text.
+var orderBy = map[string]string{
+	"":           "last_seen_at DESC, id",
+	"price_asc":  "price_cents ASC, id",
+	"price_desc": "price_cents DESC, id",
+}
+
+func ValidSort(sort string) bool {
+	_, ok := orderBy[sort]
+	return ok
+}
+
+type Filter struct {
+	Query    string
+	Type     string
+	MinPrice int64
+	MaxPrice int64
+	Bedrooms int
+	Sort     string
+	Page     int
+	PerPage  int
+}
+
+type Page struct {
+	Items   []Listing `json:"items"`
+	Total   int       `json:"total"`
+	Page    int       `json:"page"`
+	PerPage int       `json:"perPage"`
+}
+
+type Store struct{ db *sql.DB }
+
+func NewStore(db *sql.DB) *Store { return &Store{db: db} }
+
+func (s *Store) List(ctx context.Context, f Filter) (Page, error) {
+	where, args := f.where()
+	page := Page{Items: []Listing{}, Page: f.Page, PerPage: f.PerPage}
+
+	err := s.db.QueryRowContext(ctx,
+		"SELECT COUNT(*) FROM listings"+where, args...).Scan(&page.Total)
+	if err != nil {
+		return Page{}, fmt.Errorf("count listings: %w", err)
+	}
+
+	query := fmt.Sprintf("SELECT %s FROM listings%s ORDER BY %s LIMIT $%d OFFSET $%d",
+		columns, where, orderBy[f.Sort], len(args)+1, len(args)+2)
+	args = append(args, f.PerPage, (f.Page-1)*f.PerPage)
+
+	rows, err := s.db.QueryContext(ctx, query, args...)
+	if err != nil {
+		return Page{}, fmt.Errorf("list listings: %w", err)
+	}
+	defer rows.Close()
+
+	for rows.Next() {
+		l, err := scan(rows)
+		if err != nil {
+			return Page{}, fmt.Errorf("scan listing: %w", err)
+		}
+		page.Items = append(page.Items, l)
+	}
+	return page, rows.Err()
+}
+
+func (s *Store) Get(ctx context.Context, id string) (Listing, error) {
+	row := s.db.QueryRowContext(ctx, "SELECT "+columns+" FROM listings WHERE id = $1", id)
+	l, err := scan(row)
+	if errors.Is(err, sql.ErrNoRows) {
+		return Listing{}, ErrNotFound
+	}
+	return l, err
+}
+
+// Replace syncs a whole source in one transaction: it inserts new listings,
+// updates known ones and deletes those that left the feed.
+func (s *Store) Replace(ctx context.Context, source string, items []Listing) error {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+
+	now := time.Now().UTC().Truncate(time.Microsecond)
+	for _, l := range items {
+		search := normalize(strings.Join([]string{l.Title, l.Neighborhood, l.City, l.State}, " "))
+		_, err := tx.ExecContext(ctx, `
+			INSERT INTO listings (`+columns+`, search_text, last_seen_at)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
+			ON CONFLICT (source, external_id) DO UPDATE SET
+				url = excluded.url, title = excluded.title, type = excluded.type,
+				city = excluded.city, state = excluded.state,
+				neighborhood = excluded.neighborhood, price_cents = excluded.price_cents,
+				bedrooms = excluded.bedrooms, area_m2 = excluded.area_m2,
+				image_url = excluded.image_url, search_text = excluded.search_text,
+				last_seen_at = excluded.last_seen_at`,
+			uuid.NewV7().String(), source, l.ExternalID, l.URL, l.Title, l.Type, l.City, l.State,
+			l.Neighborhood, l.PriceCents, l.Bedrooms, l.AreaM2, l.ImageURL, search, now)
+		if err != nil {
+			return fmt.Errorf("upsert %s/%s: %w", source, l.ExternalID, err)
+		}
+	}
+
+	if _, err := tx.ExecContext(ctx,
+		"DELETE FROM listings WHERE source = $1 AND last_seen_at <> $2", source, now); err != nil {
+		return fmt.Errorf("delete stale listings: %w", err)
+	}
+	return tx.Commit()
+}
+
+// where builds the condition with placeholders; values travel separately.
+func (f Filter) where() (string, []any) {
+	var conds []string
+	var args []any
+	add := func(cond string, value any) {
+		args = append(args, value)
+		conds = append(conds, fmt.Sprintf(cond, len(args)))
+	}
+
+	for _, word := range strings.Fields(normalize(f.Query)) {
+		word = strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`).Replace(word)
+		add(`search_text LIKE $%d ESCAPE '\'`, "%"+word+"%")
+	}
+	if f.Type != "" {
+		add("type = $%d", f.Type)
+	}
+	if f.MinPrice > 0 {
+		add("price_cents >= $%d", f.MinPrice)
+	}
+	if f.MaxPrice > 0 {
+		add("price_cents <= $%d", f.MaxPrice)
+	}
+	if f.Bedrooms > 0 {
+		add("bedrooms >= $%d", f.Bedrooms)
+	}
+
+	if len(conds) == 0 {
+		return "", nil
+	}
+	return " WHERE " + strings.Join(conds, " AND "), args
+}
+
+func scan(row interface{ Scan(...any) error }) (l Listing, err error) {
+	err = row.Scan(&l.ID, &l.Source, &l.ExternalID, &l.URL, &l.Title, &l.Type, &l.City,
+		&l.State, &l.Neighborhood, &l.PriceCents, &l.Bedrooms, &l.AreaM2, &l.ImageURL)
+	return l, err
+}
+```
+
+O `ON CONFLICT ... DO UPDATE` funciona nos dois bancos. Ele atualiza o anúncio existente e preserva o `id`, o que mantém os links válidos. O pacote `uuid` faz parte da biblioteca padrão desde o Go 1.27.
+
+## 5. Importe os anúncios
+
+Cada parceiro costuma ter um formato próprio. A interface `Source` isola essa diferença: para integrar uma nova fonte, basta criar um tipo com `Name` e `Fetch`.
+
+`api/internal/ingest/ingest.go`
+
+```go
+// Package ingest fetches listings from external sources.
+package ingest
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"log/slog"
+	"net/http"
+	"time"
+
+	"imoveis/api/internal/listing"
+)
+
+const maxFeedSize = 20 << 20 // 20 MiB
+
+// Source is any origin of listings: JSON feed, XML, partner API...
+type Source interface {
+	Name() string
+	Fetch(ctx context.Context) ([]listing.Listing, error)
+}
+
+type Store interface {
+	Replace(ctx context.Context, source string, items []listing.Listing) error
+}
+
+// JSONFeed reads an array of listings from a URL.
+type JSONFeed struct {
+	ID     string
+	URL    string
+	Client *http.Client
+}
+
+func (f JSONFeed) Name() string { return f.ID }
+
+func (f JSONFeed) Fetch(ctx context.Context) ([]listing.Listing, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, f.URL, nil)
+	if err != nil {
+		return nil, err
+	}
+	res, err := f.Client.Do(req)
+	if err != nil {
+		return nil, err
+	}
+	defer res.Body.Close()
+
+	if res.StatusCode != http.StatusOK {
+		return nil, fmt.Errorf("unexpected status %s", res.Status)
+	}
+	var items []listing.Listing
+	err = json.NewDecoder(io.LimitReader(res.Body, maxFeedSize)).Decode(&items)
+	return items, err
+}
+
+// Run syncs every source right away and then at each interval.
+func Run(ctx context.Context, store Store, sources []Source, interval time.Duration) {
+	ticker := time.NewTicker(interval)
+	defer ticker.Stop()
+
+	for {
+		for _, src := range sources {
+			if err := Sync(ctx, store, src); err != nil {
+				slog.Error("sync failed", "source", src.Name(), "err", err)
+			}
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+		}
+	}
+}
+
+// Sync skips invalid items and refuses an empty result, so that a broken
+// feed never wipes the listings we already have.
+func Sync(ctx context.Context, store Store, src Source) error {
+	items, err := src.Fetch(ctx)
+	if err != nil {
+		return fmt.Errorf("fetch: %w", err)
+	}
+
+	valid := make([]listing.Listing, 0, len(items))
+	for _, item := range items {
+		if err := item.Validate(); err != nil {
+			slog.Warn("listing skipped", "source", src.Name(), "id", item.ExternalID, "err", err)
+			continue
+		}
+		valid = append(valid, item)
+	}
+	if len(valid) == 0 {
+		return errors.New("no valid listings")
+	}
+
+	if err := store.Replace(ctx, src.Name(), valid); err != nil {
+		return fmt.Errorf("store: %w", err)
+	}
+	slog.Info("sync done", "source", src.Name(), "listings", len(valid))
+	return nil
+}
+```
+
+Um feed fora do ar ou vazio não apaga nada: o erro vai para o log e os anúncios anteriores continuam no site.
+
+> Prefira feeds e APIs autorizados. Antes de coletar páginas de terceiros, verifique os termos de uso, os direitos sobre fotos e textos e a LGPD, pois anúncios podem conter dados pessoais de corretores e proprietários.
+
+Para desenvolver sem depender de um parceiro real, simulamos um com o próprio Bun.
+
+`feed/server.ts`
+
+```ts
+// Simulates a partner: serves 60 fake listings at /feed.json
+const places = [
+  ["São Paulo", "SP", "Pinheiros"],
+  ["Curitiba", "PR", "Batel"],
+  ["Recife", "PE", "Boa Viagem"],
+  ["Florianópolis", "SC", "Campeche"],
+] as const;
+const kinds = [
+  ["apartment", "Apartamento"],
+  ["house", "Casa"],
+  ["land", "Terreno"],
+] as const;
+
+const listings = Array.from({ length: 60 }, (_, i) => {
+  const [city, state, neighborhood] = places[i % places.length]!;
+  const [type, label] = kinds[i % kinds.length]!;
+  return {
+    externalId: `demo-${i + 1}`,
+    url: `https://example.com/imoveis/${i + 1}`,
+    title: `${label} em ${neighborhood}`,
+    type,
+    city,
+    state,
+    neighborhood,
+    priceCents: (250_000 + i * 35_000) * 100,
+    bedrooms: type === "land" ? 0 : 1 + (i % 4),
+    areaM2: 45 + i * 5,
+    imageUrl: "",
+  };
+});
+
+Bun.serve({
+  port: 4000,
+  routes: { "/feed.json": () => Response.json(listings) },
+});
+console.log("Feed: http://localhost:4000/feed.json");
+```
+
+## 6. Exponha a API
+
+| Rota | Descrição |
+| --- | --- |
+| `GET /api/listings` | Lista com `q`, `type`, `minPrice`, `maxPrice`, `bedrooms`, `sort` e `page` |
+| `GET /api/listings/{id}` | Um anúncio |
+| `GET /healthz` | Verificação de saúde |
+
+`api/internal/httpapi/httpapi.go`
+
+```go
+// Package httpapi exposes the listings over HTTP.
+package httpapi
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"log/slog"
+	"net/http"
+	"net/url"
+	"strconv"
+	"time"
+
+	"imoveis/api/internal/listing"
+)
+
+const perPage = 12
+
+type Store interface {
+	List(ctx context.Context, f listing.Filter) (listing.Page, error)
+	Get(ctx context.Context, id string) (listing.Listing, error)
+}
+
+type server struct{ store Store }
+
+func New(store Store) http.Handler {
+	s := &server{store: store}
+
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusNoContent)
+	})
+	mux.HandleFunc("GET /api/listings", s.list)
+	mux.HandleFunc("GET /api/listings/{id}", s.get)
+	return logRequests(mux)
+}
+
+func (s *server) list(w http.ResponseWriter, r *http.Request) {
+	filter, err := parseFilter(r.URL.Query())
+	if err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	page, err := s.store.List(r.Context(), filter)
+	if err != nil {
+		internalError(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, page)
+}
+
+func (s *server) get(w http.ResponseWriter, r *http.Request) {
+	l, err := s.store.Get(r.Context(), r.PathValue("id"))
+	if errors.Is(err, listing.ErrNotFound) {
+		writeError(w, http.StatusNotFound, "listing not found")
+		return
+	}
+	if err != nil {
+		internalError(w, r, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, l)
+}
+
+func parseFilter(q url.Values) (listing.Filter, error) {
+	f := listing.Filter{
+		Query: q.Get("q"), Type: q.Get("type"), Sort: q.Get("sort"), PerPage: perPage,
+	}
+	if len(f.Query) > 100 {
+		return f, errors.New("q is too long")
+	}
+	if f.Type != "" && !listing.ValidType(f.Type) {
+		return f, errors.New("invalid type")
+	}
+	if !listing.ValidSort(f.Sort) {
+		return f, errors.New("invalid sort")
+	}
+
+	var minPrice, maxPrice, bedrooms, page int
+	for _, p := range []struct {
+		name string
+		dst  *int
+		max  int
+	}{
+		{"minPrice", &minPrice, 1_000_000_000},
+		{"maxPrice", &maxPrice, 1_000_000_000},
+		{"bedrooms", &bedrooms, 100},
+		{"page", &page, 100_000},
+	} {
+		raw := q.Get(p.name)
+		if raw == "" {
+			continue
+		}
+		n, err := strconv.Atoi(raw)
+		if err != nil || n < 0 || n > p.max {
+			return f, fmt.Errorf("invalid %s", p.name)
+		}
+		*p.dst = n
+	}
+
+	// The API receives whole reais; the database stores cents.
+	f.MinPrice, f.MaxPrice = int64(minPrice)*100, int64(maxPrice)*100
+	f.Bedrooms, f.Page = bedrooms, max(page, 1)
+	return f, nil
+}
+
+func writeJSON(w http.ResponseWriter, status int, body any) {
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	w.WriteHeader(status)
+	if err := json.NewEncoder(w).Encode(body); err != nil {
+		slog.Error("write response", "err", err)
+	}
+}
+
+func writeError(w http.ResponseWriter, status int, message string) {
+	writeJSON(w, status, map[string]string{"error": message})
+}
+
+// internalError logs the detail and hides it from the client.
+func internalError(w http.ResponseWriter, r *http.Request, err error) {
+	slog.Error("request failed", "path", r.URL.Path, "err", err)
+	writeError(w, http.StatusInternalServerError, "internal error")
+}
+
+func logRequests(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		start := time.Now()
+		next.ServeHTTP(w, r)
+		slog.Info("request", "method", r.Method, "path", r.URL.Path, "took", time.Since(start))
+	})
+}
+```
+
+Parâmetros inválidos retornam `400`, e erros internos aparecem apenas no log. O próprio `ServeMux` responde `405` quando o método não é aceito.
+
+O `main.go` liga as peças e cuida do encerramento: ao receber o sinal, termina as requisições em andamento e só então fecha o banco.
+
+`api/cmd/api/main.go`
+
+```go
+package main
+
+import (
+	"cmp"
+	"context"
+	"errors"
+	"fmt"
+	"log/slog"
+	"net/http"
+	"os"
+	"os/signal"
+	"syscall"
+	"time"
+
+	"imoveis/api/internal/database"
+	"imoveis/api/internal/httpapi"
+	"imoveis/api/internal/ingest"
+	"imoveis/api/internal/listing"
+)
+
+func main() {
+	if err := run(); err != nil {
+		slog.Error("fatal", "err", err)
+		os.Exit(1)
+	}
+}
+
+func run() error {
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+
+	addr := cmp.Or(os.Getenv("ADDR"), "127.0.0.1:8080")
+	databaseURL := cmp.Or(os.Getenv("DATABASE_URL"), "imoveis.db")
+	feedURL := cmp.Or(os.Getenv("FEED_URL"), "http://localhost:4000/feed.json")
+	interval, err := time.ParseDuration(cmp.Or(os.Getenv("SYNC_INTERVAL"), "1h"))
+	if err != nil || interval <= 0 {
+		return fmt.Errorf("invalid SYNC_INTERVAL %q", os.Getenv("SYNC_INTERVAL"))
+	}
+
+	db, err := database.Open(ctx, databaseURL)
+	if err != nil {
+		return err
+	}
+	defer db.Close()
+	store := listing.NewStore(db)
+
+	sources := []ingest.Source{
+		ingest.JSONFeed{ID: "demo", URL: feedURL, Client: &http.Client{Timeout: 30 * time.Second}},
+	}
+	syncDone := make(chan struct{})
+	go func() {
+		defer close(syncDone)
+		ingest.Run(ctx, store, sources, interval)
+	}()
+
+	srv := &http.Server{
+		Addr:              addr,
+		Handler:           httpapi.New(store),
+		ReadHeaderTimeout: 5 * time.Second,
+		ReadTimeout:       10 * time.Second,
+		WriteTimeout:      15 * time.Second,
+		IdleTimeout:       time.Minute,
+	}
+	serveErr := make(chan error, 1)
+	go func() { serveErr <- srv.ListenAndServe() }()
+	slog.Info("listening", "addr", addr)
+
+	select {
+	case err = <-serveErr:
+		stop()
+	case <-ctx.Done():
+		shutdownCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cancel()
+		err = srv.Shutdown(shutdownCtx)
+	}
+	<-syncDone // never close the database in the middle of a sync
+
+	if errors.Is(err, http.ErrServerClosed) {
+		return nil
+	}
+	return err
+}
+```
+
+## 7. Rode o backend
+
+Em um terminal, inicie o parceiro simulado:
+
+```bash
+bun feed/server.ts
+```
+
+Em outro, a API:
+
+```bash
+cd api
+go mod tidy
+go run ./cmd/api
+```
+
+Teste:
+
+```bash
+curl "http://localhost:8080/api/listings?q=florianopolis&maxPrice=900000&sort=price_asc"
+```
+
+A busca encontra "Florianópolis" mesmo sem o acento.
+
+## 8. Configure o front-end
+
+O proxy do Vite encaminha `/api` para o Go durante o desenvolvimento, reproduzindo o papel do Nginx em produção.
+
+`web/vite.config.ts`
+
+```ts
+import { fileURLToPath, URL } from 'node:url'
+
+import tailwindcss from '@tailwindcss/vite'
+import vue from '@vitejs/plugin-vue'
+import { defineConfig } from 'vite'
+import vueDevTools from 'vite-plugin-vue-devtools'
+
+export default defineConfig({
+  plugins: [vue(), vueDevTools(), tailwindcss()],
+  resolve: {
+    alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },
+  },
+  server: {
+    proxy: { '/api': 'http://127.0.0.1:8080' },
+  },
+})
+```
+
+`web/src/style.css`
+
+```css
+@import "tailwindcss";
+```
+
+`web/src/main.ts`
+
+```ts
+import './style.css'
+
+import { createApp } from 'vue'
+
+import App from './App.vue'
+import router from './router'
+
+createApp(App).use(router).mount('#app')
+```
+
+`web/src/router/index.ts`
+
+```ts
+import { createRouter, createWebHistory } from 'vue-router'
+
+import HomeView from '@/views/HomeView.vue'
+
+export default createRouter({
+  history: createWebHistory(import.meta.env.BASE_URL),
+  routes: [
+    { path: '/', name: 'home', component: HomeView },
+    {
+      path: '/imoveis/:id',
+      name: 'listing',
+      component: () => import('@/views/ListingView.vue'),
+      props: true,
+    },
+    { path: '/:pathMatch(.*)*', redirect: '/' },
+  ],
+  scrollBehavior: (_to, _from, saved) => saved ?? { top: 0 },
+})
+```
+
+`web/src/App.vue`
+
+```vue
+<template>
+  <div class="min-h-screen bg-slate-50 text-slate-900">
+    <header class="border-b border-slate-200 bg-white">
+      <div class="mx-auto max-w-6xl px-4 py-4">
+        <RouterLink to="/" class="text-xl font-bold">Imóveis</RouterLink>
+      </div>
+    </header>
+    <main class="mx-auto max-w-6xl px-4 py-8">
+      <RouterView />
+    </main>
+  </div>
+</template>
+```
+
+No `web/index.html`, troque também o idioma para `lang="pt-BR"` e ajuste o título.
+
+## 9. Consuma a API
+
+`web/src/api/listings.ts`
+
+```ts
+export type ListingType = 'apartment' | 'house' | 'land'
+
+export interface Listing {
+  id: string
+  source: string
+  url: string
+  title: string
+  type: ListingType
+  city: string
+  state: string
+  neighborhood: string
+  priceCents: number
+  bedrooms: number
+  areaM2: number
+  imageUrl: string
+}
+
+export interface ListingPage {
+  items: Listing[]
+  total: number
+  page: number
+  perPage: number
+}
+
+async function request<T>(path: string, signal: AbortSignal): Promise<T> {
+  const res = await fetch(`/api${path}`, { signal })
+  if (!res.ok) throw new Error(`HTTP ${res.status}`)
+  return res.json()
+}
+
+export const fetchListings = (query: URLSearchParams, signal: AbortSignal) =>
+  request<ListingPage>(`/listings?${query}`, signal)
+
+export const fetchListing = (id: string, signal: AbortSignal) =>
+  request<Listing>(`/listings/${encodeURIComponent(id)}`, signal)
+
+const brl = new Intl.NumberFormat('pt-BR', {
+  style: 'currency',
+  currency: 'BRL',
+  maximumFractionDigits: 0,
+})
+
+export const formatPrice = (cents: number) => brl.format(cents / 100)
+```
+
+O composable abaixo concentra carregamento, erro e cancelamento. Se o usuário mudar o filtro rapidamente, a requisição antiga é abortada e não sobrescreve a nova.
+
+`web/src/composables/useAsyncData.ts`
+
+```ts
+import { ref, shallowRef, watchEffect } from 'vue'
+
+// Runs the loader again whenever a reactive value it reads changes,
+// and aborts the previous request so an old response never wins.
+export function useAsyncData<T>(load: (signal: AbortSignal) => Promise<T>) {
+  const data = shallowRef<T>()
+  const error = shallowRef<Error>()
+  const loading = ref(false)
+
+  watchEffect(async (onCleanup) => {
+    const controller = new AbortController()
+    onCleanup(() => controller.abort())
+
+    loading.value = true
+    error.value = undefined
+    try {
+      const result = await load(controller.signal)
+      if (!controller.signal.aborted) data.value = result
+    } catch (cause) {
+      if (!controller.signal.aborted) error.value = cause as Error
+    } finally {
+      if (!controller.signal.aborted) loading.value = false
+    }
+  })
+
+  return { data, error, loading }
+}
+```
+
+## 10. Monte as telas
+
+Os filtros ficam na URL. Assim, o usuário pode compartilhar uma busca, recarregar a página e usar o botão voltar. Por isso não precisamos do Pinia; ele passa a valer a pena quando houver estado global, como login ou favoritos.
+
+`web/src/components/ListingFilters.vue`
+
+```vue
+<script setup lang="ts">
+import { reactive, watch } from 'vue'
+
+const props = defineProps<{ query: Record<string, string> }>()
+const emit = defineEmits<{ search: [query: Record<string, string>] }>()
+
+const empty = { q: '', type: '', minPrice: '', maxPrice: '', bedrooms: '', sort: '' }
+const form = reactive({ ...empty })
+
+// Keeps the form in step with the URL, including the back button.
+watch(
+  () => props.query,
+  (query) => Object.assign(form, empty, query),
+  { immediate: true },
+)
+
+function submit() {
+  const filled = Object.entries(form)
+    .map(([key, value]) => [key, String(value)] as const)
+    .filter(([key, value]) => key in empty && value !== '')
+  emit('search', Object.fromEntries(filled))
+}
+</script>
+
+<template>
+  <form
+    class="grid gap-3 rounded-xl border border-slate-200 bg-white p-4 sm:grid-cols-2 lg:grid-cols-4"
+    @submit.prevent="submit"
+  >
+    <label class="field sm:col-span-2">
+      Cidade, bairro ou título
+      <input v-model.trim="form.q" type="search" maxlength="50" />
+    </label>
+    <label class="field">
+      Tipo
+      <select v-model="form.type">
+        <option value="">Todos</option>
+        <option value="apartment">Apartamento</option>
+        <option value="house">Casa</option>
+        <option value="land">Terreno</option>
+      </select>
+    </label>
+    <label class="field">
+      Quartos (mínimo)
+      <input v-model="form.bedrooms" type="number" min="0" max="100" />
+    </label>
+    <label class="field">
+      Preço mínimo (R$)
+      <input v-model="form.minPrice" type="number" min="0" max="1000000000" />
+    </label>
+    <label class="field">
+      Preço máximo (R$)
+      <input v-model="form.maxPrice" type="number" min="0" max="1000000000" />
+    </label>
+    <label class="field">
+      Ordenar por
+      <select v-model="form.sort">
+        <option value="">Mais recentes</option>
+        <option value="price_asc">Menor preço</option>
+        <option value="price_desc">Maior preço</option>
+      </select>
+    </label>
+    <button class="self-end rounded-lg bg-emerald-700 px-4 py-2 font-medium text-white hover:bg-emerald-800">
+      Buscar
+    </button>
+  </form>
+</template>
+
+<style scoped>
+@reference "../style.css";
+
+.field {
+  @apply grid gap-1 text-sm text-slate-600;
+}
+.field :is(input, select) {
+  @apply w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-base text-slate-900;
+}
+</style>
+```
+
+`web/src/components/ListingCard.vue`
+
+```vue
+<script setup lang="ts">
+import { formatPrice, type Listing } from '@/api/listings'
+
+defineProps<{ listing: Listing }>()
+</script>
+
+<template>
+  <RouterLink
+    :to="{ name: 'listing', params: { id: listing.id } }"
+    class="block overflow-hidden rounded-xl border border-slate-200 bg-white hover:shadow-md"
+  >
+    <img
+      v-if="listing.imageUrl"
+      :src="listing.imageUrl"
+      :alt="listing.title"
+      loading="lazy"
+      class="aspect-video w-full object-cover"
+    />
+    <div v-else class="grid aspect-video place-items-center bg-slate-100 text-slate-500">Sem foto</div>
+    <div class="space-y-1 p-4">
+      <p class="text-lg font-bold">{{ formatPrice(listing.priceCents) }}</p>
+      <h2 class="font-medium">{{ listing.title }}</h2>
+      <p class="text-sm text-slate-600">{{ listing.city }}/{{ listing.state }}</p>
+      <p class="text-sm text-slate-600">
+        {{ listing.areaM2 }} m²<template v-if="listing.bedrooms"> · {{ listing.bedrooms }} quarto(s)</template>
+      </p>
+    </div>
+  </RouterLink>
+</template>
+```
+
+`web/src/views/HomeView.vue`
+
+```vue
+<script setup lang="ts">
+import { computed } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+
+import { fetchListings } from '@/api/listings'
+import ListingCard from '@/components/ListingCard.vue'
+import ListingFilters from '@/components/ListingFilters.vue'
+import { useAsyncData } from '@/composables/useAsyncData'
+
+const route = useRoute()
+const router = useRouter()
+
+// The URL is the single source of truth for the filters. Outside the home
+// route we keep the last query, so leaving the page triggers no request.
+const query = computed<Record<string, string>>((previous) => {
+  if (route.name !== 'home' && previous) return previous
+  return Object.fromEntries(
+    Object.entries(route.query).filter((entry): entry is [string, string] => typeof entry[1] === 'string'),
+  )
+})
+
+const { data, error, loading } = useAsyncData((signal) =>
+  fetchListings(new URLSearchParams(query.value), signal),
+)
+
+const lastPage = computed(() =>
+  data.value ? Math.max(1, Math.ceil(data.value.total / data.value.perPage)) : 1,
+)
+
+const search = (filters: Record<string, string>) => router.push({ query: filters })
+const goTo = (page: number) => router.push({ query: { ...query.value, page: String(page) } })
+</script>
+
+<template>
+  <h1 class="mb-4 text-2xl font-bold">Imóveis à venda</h1>
+  <ListingFilters :query="query" @search="search" />
+
+  <p v-if="error" role="alert" class="mt-8 text-red-700">Não foi possível carregar os imóveis.</p>
+  <p v-else-if="!data" class="mt-8 text-slate-600">Carregando…</p>
+  <section v-else class="mt-8" :aria-busy="loading" :class="{ 'opacity-60': loading }">
+    <p class="mb-4 text-sm text-slate-600">{{ data.total }} imóvel(is) encontrado(s)</p>
+    <div class="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+      <ListingCard v-for="item in data.items" :key="item.id" :listing="item" />
+    </div>
+    <nav v-if="lastPage > 1" class="mt-8 flex items-center justify-center gap-4" aria-label="Paginação">
+      <button class="disabled:opacity-40" :disabled="data.page <= 1" @click="goTo(data.page - 1)">
+        ← Anterior
+      </button>
+      <span>{{ data.page }} de {{ lastPage }}</span>
+      <button class="disabled:opacity-40" :disabled="data.page >= lastPage" @click="goTo(data.page + 1)">
+        Próxima →
+      </button>
+    </nav>
+  </section>
+</template>
+```
+
+`web/src/views/ListingView.vue`
+
+```vue
+<script setup lang="ts">
+import { fetchListing, formatPrice } from '@/api/listings'
+import { useAsyncData } from '@/composables/useAsyncData'
+
+const props = defineProps<{ id: string }>()
+
+const { data: listing, error } = useAsyncData((signal) => fetchListing(props.id, signal))
+</script>
+
+<template>
+  <p v-if="error" role="alert">Imóvel não encontrado ou indisponível.</p>
+  <p v-else-if="!listing">Carregando…</p>
+  <article v-else class="space-y-4">
+    <h1 class="text-2xl font-bold">{{ listing.title }}</h1>
+    <img
+      v-if="listing.imageUrl"
+      :src="listing.imageUrl"
+      :alt="listing.title"
+      class="w-full rounded-xl"
+    />
+    <p class="text-3xl font-bold">{{ formatPrice(listing.priceCents) }}</p>
+    <p>{{ listing.neighborhood }}, {{ listing.city }}/{{ listing.state }} · {{ listing.areaM2 }} m²</p>
+    <a
+      :href="listing.url"
+      target="_blank"
+      rel="noopener noreferrer"
+      class="inline-block rounded-lg bg-emerald-700 px-4 py-2 font-medium text-white"
+    >
+      Ver anúncio original
+    </a>
+  </article>
+</template>
+```
+
+Com o feed e a API rodando, abra um terceiro terminal:
+
+```bash
+cd web
+bun run dev
+```
+
+Acesse `http://localhost:5173`.
+
+## 11. Teste
+
+O teste do backend usa um banco real em uma pasta temporária e cobre os pontos mais delicados: busca sem acento, escape de curingas, atualização e remoção.
+
+`api/internal/listing/store_test.go`
+
+```go
+package listing_test
+
+import (
+	"cmp"
+	"os"
+	"path/filepath"
+	"testing"
+
+	"imoveis/api/internal/database"
+	"imoveis/api/internal/listing"
+)
+
+func TestStore(t *testing.T) {
+	ctx := t.Context()
+	// TEST_DATABASE_URL runs the same test against PostgreSQL.
+	url := cmp.Or(os.Getenv("TEST_DATABASE_URL"), filepath.Join(t.TempDir(), "test.db"))
+	db, err := database.Open(ctx, url)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	store := listing.NewStore(db)
+
+	flat := listing.Listing{ExternalID: "1", URL: "https://example.com/1", Title: "Apartamento",
+		Type: "apartment", City: "São Paulo", State: "SP", PriceCents: 500_000_00, Bedrooms: 2}
+	house := listing.Listing{ExternalID: "2", URL: "https://example.com/2", Title: "Casa",
+		Type: "house", City: "Curitiba", State: "PR", PriceCents: 900_000_00, Bedrooms: 3}
+
+	search := func(f listing.Filter) listing.Page {
+		t.Helper()
+		f.Page, f.PerPage = 1, 10
+		page, err := store.List(ctx, f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return page
+	}
+
+	if err := store.Replace(ctx, "test", []listing.Listing{flat, house}); err != nil {
+		t.Fatal(err)
+	}
+	if got := search(listing.Filter{Query: "sao paulo", MaxPrice: 600_000_00}); got.Total != 1 {
+		t.Fatalf("accent-insensitive search: got %d results, want 1", got.Total)
+	}
+	if got := search(listing.Filter{Query: "%"}); got.Total != 0 {
+		t.Fatalf("wildcard must be escaped: got %d results, want 0", got.Total)
+	}
+	id := search(listing.Filter{Type: "apartment"}).Items[0].ID
+
+	// Second sync: new price for the flat, and the house left the feed.
+	flat.PriceCents = 450_000_00
+	if err := store.Replace(ctx, "test", []listing.Listing{flat}); err != nil {
+		t.Fatal(err)
+	}
+	got := search(listing.Filter{})
+	if got.Total != 1 || got.Items[0].PriceCents != 450_000_00 {
+		t.Fatalf("after second sync: %+v", got)
+	}
+	if got.Items[0].ID != id {
+		t.Fatal("the id must survive an update")
+	}
+}
+```
+
+No front-end, verificamos que o formulário envia só os filtros preenchidos e volta à primeira página.
+
+`web/src/__tests__/ListingFilters.spec.ts`
+
+```ts
+import { mount } from '@vue/test-utils'
+import { expect, it } from 'vitest'
+
+import ListingFilters from '@/components/ListingFilters.vue'
+
+it('emits only the filled filters and goes back to the first page', async () => {
+  const wrapper = mount(ListingFilters, { props: { query: { type: 'house', page: '3' } } })
+
+  await wrapper.get('input[type=search]').setValue('Curitiba')
+  await wrapper.get('form').trigger('submit')
+
+  expect(wrapper.emitted('search')).toEqual([[{ q: 'Curitiba', type: 'house' }]])
+})
+```
+
+```bash
+(cd api && go vet ./... && go test ./...)
+(cd web && bunx vitest run && bun run build)
+```
+
+> Use `bunx vitest run`, e não `bun test`: o segundo chama o executor de testes do Bun, que não lê a configuração do Vite.
+
+## 12. Use PostgreSQL
+
+Crie o usuário e o banco:
+
+```bash
+sudo -u postgres createuser --pwprompt imoveis
+sudo -u postgres createdb --owner=imoveis imoveis
+```
+
+Depois informe a URL. As migrações rodam na inicialização:
+
+```bash
+cd api
+DATABASE_URL="postgres://imoveis:SENHA@localhost:5432/imoveis" go run ./cmd/api
+```
+
+Para rodar os testes nele, crie um segundo banco, vazio e só para isso, e informe a URL em `TEST_DATABASE_URL`.
+
+A busca com `LIKE '%texto%'` percorre a tabela inteira. Isso é aceitável para alguns milhares de anúncios. Quando ficar lenta no PostgreSQL, crie um índice de trigramas:
+
+```sql
+CREATE EXTENSION IF NOT EXISTS pg_trgm;
+CREATE INDEX listings_search_idx ON listings USING gin (search_text gin_trgm_ops);
+```
+
+## 13. Publique
+
+Gere os arquivos. Os dois drivers são escritos em Go puro, então `CGO_ENABLED=0` produz um binário sem dependências do sistema:
+
+```bash
+(cd api && CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o ../bin/imoveis-api ./cmd/api)
+(cd web && bun install --frozen-lockfile && bun run build)
+```
+
+`deploy/imoveis.service`
+
+```ini
+[Unit]
+Description=Imoveis API
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+ExecStart=/usr/local/bin/imoveis-api
+Environment=ADDR=127.0.0.1:8080
+Environment=DATABASE_URL=/var/lib/imoveis/imoveis.db
+EnvironmentFile=-/etc/imoveis.env
+DynamicUser=yes
+StateDirectory=imoveis
+ProtectSystem=strict
+ProtectHome=yes
+NoNewPrivileges=yes
+Restart=on-failure
+
+[Install]
+WantedBy=multi-user.target
+```
+
+O `DynamicUser` executa o serviço sem privilégios, e o `StateDirectory` cria `/var/lib/imoveis` para o banco. Coloque configurações e segredos em `/etc/imoveis.env`, com permissão `600`:
+
+```ini
+FEED_URL=https://parceiro.example.com/feed.json
+SYNC_INTERVAL=1h
+# DATABASE_URL=postgres://imoveis:SENHA@localhost:5432/imoveis
+```
+
+`deploy/nginx.conf`
+
+```nginx
+server {
+    listen 80;
+    server_name imoveis.example.com;
+    root /var/www/imoveis;
+
+    location /api/ {
+        proxy_pass http://127.0.0.1:8080;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+
+    # Vite puts a hash in these names, so they can be cached forever.
+    location /assets/ {
+        add_header Cache-Control "public, max-age=31536000, immutable";
+    }
+
+    # vue-router routes only exist in the browser: fall back to index.html.
+    location / {
+        try_files $uri /index.html;
+    }
+}
+```
+
+No servidor:
+
+```bash
+sudo install -m 755 bin/imoveis-api /usr/local/bin/
+sudo mkdir -p /var/www/imoveis
+sudo cp -r web/dist/. /var/www/imoveis/
+sudo cp deploy/imoveis.service /etc/systemd/system/
+sudo cp deploy/nginx.conf /etc/nginx/conf.d/imoveis.conf
+
+sudo systemctl daemon-reload
+sudo systemctl enable --now imoveis
+sudo nginx -t && sudo systemctl reload nginx
+```
+
+Por fim, ative o HTTPS com o [Certbot](https://certbot.eff.org/) e programe backups. No SQLite, use `sqlite3 imoveis.db ".backup copia.db"`; copiar o arquivo com o serviço ativo pode gerar um backup corrompido.
+
+## Próximos passos
+
+- **SEO:** esta versão é renderizada no navegador. Se a busca orgânica for essencial, leve os componentes para o [Nuxt](https://nuxt.com/docs/getting-started/introduction), que renderiza no servidor.
+- **Duplicatas entre fontes:** o mesmo imóvel pode vir de dois parceiros. Compare endereço, área e preço para agrupá-los.
+- **Imagens:** gere miniaturas próprias, com autorização, em vez de depender do servidor do parceiro.
+- **Proteção:** adicione limite de requisições no Nginx com `limit_req`.
+- **Mapa e alertas:** guarde latitude e longitude, e avise usuários sobre novos imóveis ou queda de preço.
+
+## Conclusão
+
+O resultado é um binário Go, uma pasta de arquivos estáticos e um banco. A estrutura é pequena, mas separa bem as responsabilidades: novas fontes entram em `ingest`, regras em `listing` e telas em `web`. Comece com SQLite e um parceiro, e mude para o PostgreSQL quando o uso justificar.
+
+## Referências
+
+Documentação oficial:
+
+- [Bun: Vite com Bun](https://bun.com/docs/guides/ecosystem/vite)
+- [Bun 1.5: novidades](https://bun.com/blog/bun-v1.5)
+- [Vue: início rápido](https://vuejs.org/guide/quick-start.html)
+- [Vue: composables](https://vuejs.org/guide/reusability/composables.html)
+- [Vue Router: modos de histórico](https://router.vuejs.org/guide/essentials/history-mode.html)
+- [Vite: opções do servidor e proxy](https://vite.dev/config/server-options)
+- [Tailwind CSS: instalação com Vite](https://tailwindcss.com/docs/installation/using-vite)
+- [Go 1.27: notas da versão](https://go.dev/doc/go1.27)
+- [Go: organização de módulos](https://go.dev/doc/modules/layout)
+- [Go: melhorias de roteamento no net/http](https://go.dev/blog/routing-enhancements)
+- [Go: como evitar injeção de SQL](https://go.dev/doc/database/sql-injection)
+- [goose: migrações em Go](https://pkg.go.dev/github.com/pressly/goose/v3)
+- [modernc.org/sqlite](https://pkg.go.dev/modernc.org/sqlite)
+- [pgx: uso com database/sql](https://pkg.go.dev/github.com/jackc/pgx/v5/stdlib)
+- [SQLite: quando usar](https://www.sqlite.org/whentouse.html)
+- [SQLite: modo WAL](https://sqlite.org/wal.html)
+- [PostgreSQL: INSERT e ON CONFLICT](https://www.postgresql.org/docs/current/sql-insert.html)
+- [PostgreSQL: pg_trgm](https://www.postgresql.org/docs/current/pgtrgm.html)
+- [Nginx: módulo de proxy](https://nginx.org/en/docs/http/ngx_http_proxy_module.html)
+
+## Artigos e vídeos relacionados
+
+Artigos (em inglês):
+
+- [How to Add Postgres to a Go net/http App](https://encore.dev/articles/add-postgres-to-go-net-http), Encore, novembro de 2026
+- [How to Build a Production-Ready REST API in Go 1.26](https://dev.to/mmurtuzah/how-to-build-a-production-ready-rest-api-in-go-126-with-full-crud-jwt-authentication-2j5g), DEV Community, março de 2026
+
+Vídeos:
+
+- [Do You Still Need a Go Web Framework?](https://www.youtube.com/watch?v=V3Qle0buc6E), Coding with Patrik, novembro de 2026 (inglês)
+- [Everything New in Go 1.27](https://www.youtube.com/watch?v=rTgROnXIwnI), Coding with Patrik, agosto de 2026 (inglês)
+- [PostgreSQL with Go Tutorial for Beginners](https://www.youtube.com/watch?v=hquJPAztawI), Elite Dev News, setembro de 2026 (inglês)
+- [Vue 3 Tutorial for Beginners](https://www.youtube.com/watch?v=ovvdN3PAyrY), ITower, setembro de 2026 (inglês)
+- [Bases de datos en Go: Tier List 2026](https://www.youtube.com/watch?v=hcFSfR2gleg), Golandia, setembro de 2026 (espanhol)
+- [Criando Rest API em Golang](https://www.youtube.com/watch?v=EXwqzrcVXKg), Léo Miranda Dev, abril de 2025 (português)

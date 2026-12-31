@@ -10,6 +10,8 @@ type Metadata = {
   image?: string;
   category?: string;
   tags?: string[];
+  /** Slugs of related posts, in order of relevance */
+  related?: string[];
 };
 
 function parseFrontmatter(fileContent: string) {
@@ -27,9 +29,12 @@ function parseFrontmatter(fileContent: string) {
 
     const trimmedKey = key.trim() as keyof Metadata;
 
-    // Handle arrays (tags)
-    if (trimmedKey === "tags" && value.startsWith("[")) {
-      metadata.tags = JSON.parse(value.replace(/'/g, '"'));
+    // Handle arrays
+    if (
+      (trimmedKey === "tags" || trimmedKey === "related") &&
+      value.startsWith("[")
+    ) {
+      metadata[trimmedKey] = JSON.parse(value.replace(/'/g, '"'));
     } else {
       (metadata as Record<string, string>)[trimmedKey] = value;
     }
@@ -89,6 +94,52 @@ export function getPostsByCategory(category: string, locale = "pt") {
 
 export function getPostsByTag(tag: string, locale = "pt") {
   return getPosts(locale).filter((post) => post.metadata.tags?.includes(tag));
+}
+
+/**
+ * Posts listed in `related` come first, then the ones that list this post,
+ * then the ones sharing tags. A tag used by few posts weighs more than a
+ * common one, and the category only breaks ties between posts sharing tags.
+ */
+export function getRelatedPosts(slug: string, locale = "pt", limit = 3) {
+  const posts = getPosts(locale);
+  const current = posts.find((post) => post.slug === slug);
+  if (!current) return [];
+
+  const tagsOf = (post: (typeof posts)[number]) =>
+    new Set(post.metadata.tags.map((tag) => tag.toLowerCase()));
+
+  const tagUses = new Map<string, number>();
+  for (const post of posts) {
+    for (const tag of tagsOf(post)) {
+      tagUses.set(tag, (tagUses.get(tag) ?? 0) + 1);
+    }
+  }
+
+  const currentTags = tagsOf(current);
+  const picked = current.metadata.related ?? [];
+
+  const score = (post: (typeof posts)[number]) => {
+    const position = picked.indexOf(post.slug);
+    if (position !== -1) return 2000 - position;
+    if (post.metadata.related?.includes(slug)) return 1000;
+
+    let shared = 0;
+    for (const tag of tagsOf(post)) {
+      if (currentTags.has(tag)) shared += 1 / (tagUses.get(tag) ?? 1);
+    }
+    const sameCategory = post.metadata.category === current.metadata.category;
+    return shared > 0 && sameCategory ? shared + 0.1 : shared;
+  };
+
+  // The sort is stable, so ties keep the newest post first
+  return posts
+    .filter((post) => post.slug !== slug)
+    .map((post) => ({ post, score: score(post) }))
+    .filter((entry) => entry.score > 0)
+    .sort((a, b) => b.score - a.score)
+    .slice(0, limit)
+    .map((entry) => entry.post);
 }
 
 export function getAllCategories(locale = "pt") {

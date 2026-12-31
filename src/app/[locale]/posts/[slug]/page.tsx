@@ -12,6 +12,7 @@ import { getDictionary } from "@/i18n";
 import type { Locale } from "@/i18n/config";
 import { locales, getBaseUrl } from "@/i18n/config";
 import GiscusComments from "@/components/GiscusComments";
+import RelatedPosts from "@/components/RelatedPosts";
 
 export async function generateStaticParams() {
   const params: { locale: string; slug: string }[] = [];
@@ -132,6 +133,7 @@ export default async function Post({
           <CustomMDX source={post.content} />
         </article>
       </div>
+      <RelatedPosts slug={post.slug} locale={locale} />
       <GiscusComments />
     </section>
   );

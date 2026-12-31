@@ -122,6 +122,7 @@ const en: Dictionary = {
     noPostsFound: "No posts found",
     noPostsFor: "for",
     seeAllPosts: "See all posts →",
+    relatedPosts: "Related posts",
   },
   snippets: {
     title: "Snippets",

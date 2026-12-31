@@ -73,6 +73,7 @@ Usar tokens do Tailwind (`text-foreground`, `bg-surface`, `border-border`, etc.)
 ### Conteúdo
 
 - Posts em `src/posts/*.mdx` com frontmatter: `title`, `publishedAt`, `summary`, `category`, `tags`.
+- `related` (opcional, só em posts) lista slugs de posts relacionados, ex.: `related: ["git-bare-vps"]`. Eles aparecem primeiro no fim do post; as vagas restantes são preenchidas por posts que apontam para ele e, depois, por tags em comum.
 - Snippets em `src/snippets/*.mdx` com mesma estrutura.
 - `updatedAt` (opcional) marca o conteúdo como editado. O hook `.githooks/pre-commit` o preenche quando o corpo do MDX muda; um valor alterado à mão no mesmo commit é mantido.
 - Projetos em `src/data/projects.json`.

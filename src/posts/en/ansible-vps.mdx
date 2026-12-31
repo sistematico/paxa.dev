@@ -1,0 +1,806 @@
+---
+title: "How to provision a VPS with Ansible and a Makefile"
+publishedAt: "2026-12-31"
+summary: "Turn a brand-new Ubuntu VPS into a production server with one command: deploy user, SSH and firewall, Nginx with HTTPS, application release, encrypted secrets and backups."
+category: "DevOps"
+tags: ["ansible", "makefile", "vps", "devops", "linux", "ubuntu", "nginx"]
+related: ["bun-vue-go"]
+---
+
+In [How to build a real estate aggregator with Bun, Vue, Vite and Go](/posts/bun-vue-go), we deployed with a sequence of commands typed on the server. That works once, but it is hard to repeat, review or redo on another machine.
+
+Here we will describe that server in Ansible files and reduce everything to two commands: `make provision` to configure the VPS and `make deploy` to publish a new version.
+
+The result includes:
+
+- a `deploy` user that only accepts SSH keys;
+- a firewall that allows only SSH, HTTP and HTTPS;
+- automatic security updates;
+- Nginx with a Let's Encrypt certificate;
+- the Go API as a systemd service, and the Vue front end;
+- secrets encrypted with Ansible Vault;
+- a daily SQLite backup.
+
+## Versions used
+
+| Tool | Version |
+| --- | --- |
+| Ansible | 15.1.0 (ansible-core 2.22.1) |
+| ansible-lint | 26.11.1 |
+| Ubuntu Server | 26.04 LTS |
+| GNU Make | 4.4 |
+
+Ansible 15 requires Python 3.13 or newer on your machine. On the server, the Python that ships with Ubuntu is enough.
+
+## How it works
+
+Ansible runs on your computer and reaches the VPS over SSH, with no agent to install. You declare the state you want, and it changes only what differs. That is why running the same playbook twice does not repeat the work.
+
+| Concept | What it is |
+| --- | --- |
+| Inventory | List of servers and their variables |
+| Playbook | Defines what to apply to which servers |
+| Role | Set of tasks, templates and handlers about one subject |
+| Handler | Task that runs only when something changed, such as reloading Nginx |
+
+The Makefile is the front door: it holds the long commands and builds the application before sending it.
+
+## 1. Organize the project
+
+Create the `infra` folder next to `api`, `web` and `deploy`:
+
+```text
+imoveis/
+├── api/  web/  deploy/              # from the previous article
+└── infra/
+    ├── Makefile
+    ├── ansible.cfg
+    ├── requirements.txt
+    ├── bootstrap.yml                # creates the deploy user
+    ├── site.yml                     # configures the server
+    ├── upgrade.yml                  # upgrades the system
+    ├── backup.yml                   # downloads the database
+    ├── inventory/production/
+    │   ├── hosts.yml
+    │   └── group_vars/all/
+    │       ├── vars.yml
+    │       └── vault.yml            # encrypted
+    └── roles/
+        ├── base/                    # packages, SSH and firewall
+        ├── web/                     # Nginx and HTTPS
+        └── app/                     # API, front end and backup
+```
+
+```bash
+mkdir -p infra/inventory/production/group_vars/all
+mkdir -p infra/roles/{base,web,app}/{tasks,handlers,templates}
+cd infra
+```
+
+All paths below start from `infra/`.
+
+## 2. Pin the versions
+
+`requirements.txt`
+
+```text
+ansible==15.1.0
+ansible-lint==26.11.1
+```
+
+The `ansible` package already ships the `community.general` and `ansible.posix` collections, which we will use later.
+
+`ansible.cfg`
+
+```ini
+[defaults]
+vault_password_file = .vault-pass
+interpreter_python = auto_silent
+callback_result_format = yaml
+
+[privilege_escalation]
+become = true
+
+[ssh_connection]
+pipelining = true
+ssh_args = -o ControlMaster=auto -o ControlPersist=60s -o StrictHostKeyChecking=accept-new
+```
+
+`accept-new` accepts the key of a new server and refuses the connection if it changes later. `pipelining` reduces the number of SSH operations.
+
+`.gitignore`
+
+```text
+.venv/
+.vault-pass
+backups/
+```
+
+## 3. Write the Makefile
+
+We need [uv](https://docs.astral.sh/uv/getting-started/installation/), which creates the virtual environment and downloads a suitable Python if your machine lacks one.
+
+`Makefile`
+
+```makefile
+SHELL := /bin/bash
+.DEFAULT_GOAL := help
+
+INVENTORY ?= inventory/production
+BOOTSTRAP_USER ?= root
+GOARCH ?= amd64
+ARGS ?=
+
+BIN := .venv/bin
+VAULT := $(INVENTORY)/group_vars/all/vault.yml
+PLAYBOOK := $(BIN)/ansible-playbook -i $(INVENTORY)
+
+.PHONY: help setup vault ping bootstrap lint check provision deploy upgrade backup logs build
+
+help: ## List the commands
+	@awk -F ':.*## ' '/^[a-z]+:.*## / {printf "%-10s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
+
+setup: .venv/.ready .vault-pass ## Install Ansible and create the vault password
+
+.venv/.ready: requirements.txt
+	uv venv --allow-existing --python 3.14 .venv
+	uv pip install --python .venv -r requirements.txt
+	touch $@
+
+.vault-pass:
+	(umask 077 && openssl rand -base64 32 > $@)
+
+vault: setup ## Create or edit the encrypted secrets
+	$(BIN)/ansible-vault $(if $(wildcard $(VAULT)),edit,create) $(VAULT)
+
+ping: setup ## Test the connection
+	$(BIN)/ansible -i $(INVENTORY) all -m ansible.builtin.ping
+
+bootstrap: setup ## Create the deploy user (once per server)
+	$(PLAYBOOK) bootstrap.yml -e ansible_user=$(BOOTSTRAP_USER) $(ARGS)
+
+lint: setup ## Check the playbooks
+	PATH="$(CURDIR)/$(BIN):$$PATH" ansible-lint
+
+check: build ## Show what would change, without changing it
+	$(PLAYBOOK) site.yml --check --diff $(ARGS)
+
+provision: build ## Configure the server and publish the app
+	$(PLAYBOOK) site.yml $(ARGS)
+
+deploy: build ## Publish only the app
+	$(PLAYBOOK) site.yml --tags app $(ARGS)
+
+upgrade: setup ## Upgrade the packages and reboot if needed
+	$(PLAYBOOK) upgrade.yml $(ARGS)
+
+backup: setup ## Download a fresh copy of the database
+	$(PLAYBOOK) backup.yml $(ARGS)
+
+logs: setup ## Show the latest API logs
+	$(BIN)/ansible -i $(INVENTORY) all -m ansible.builtin.command -a "journalctl -u imoveis -n 50 --no-pager"
+
+build: setup
+	cd ../api && CGO_ENABLED=0 GOOS=linux GOARCH=$(GOARCH) go build -trimpath -ldflags="-s -w" -o ../bin/imoveis-api ./cmd/api
+	cd ../web && bun install --frozen-lockfile && bun run build
+```
+
+> Command lines in a Makefile start with a **tab**, not spaces. The `missing separator` error is almost always about that.
+
+Install everything and see the list of commands:
+
+```bash
+make setup
+make help
+```
+
+`make setup` also generates the vault password in `.vault-pass`. Keep a copy in a password manager: without it, the secrets cannot be recovered.
+
+## 4. Describe the server
+
+`inventory/production/hosts.yml`
+
+```yaml
+all:
+  hosts:
+    vps:
+      ansible_host: 203.0.113.10
+      ansible_user: deploy
+```
+
+`inventory/production/group_vars/all/vars.yml`
+
+```yaml
+deploy_public_key: "{{ lookup('ansible.builtin.file', '~/.ssh/id_ed25519.pub') }}"
+timezone: America/Sao_Paulo
+
+app_domain: imoveis.example.com
+app_sync_interval: 1h
+app_feed_url: "{{ vault_app_feed_url }}"
+
+https_enabled: true
+certbot_email: voce@example.com
+certbot_extra_args: []
+```
+
+Change the IP, the domain, the email and, if needed, the path to your public key. The domain must point to the VPS before you run the playbook, because Let's Encrypt checks it. To start without a domain, use `https_enabled: false`.
+
+### Store the secrets
+
+The feed URL may contain a token, so it goes into the vault:
+
+```bash
+make vault
+```
+
+In the editor, write:
+
+```yaml
+vault_app_feed_url: https://partner.example.com/feed.json?token=YOUR_TOKEN
+```
+
+The `vault.yml` file is encrypted and can be committed to Git. The `vault_` prefix makes it easy to see where each secret comes from.
+
+## 5. Create the deploy user
+
+A new VPS usually accepts only `root`. This playbook runs once and creates the user we will use from then on.
+
+`bootstrap.yml`
+
+```yaml
+- name: Create the deploy user
+  hosts: all
+  tasks:
+    - name: Create the user
+      ansible.builtin.user:
+        name: deploy
+        groups: sudo
+        append: true
+        shell: /bin/bash
+
+    - name: Authorize the SSH key
+      ansible.posix.authorized_key:
+        user: deploy
+        key: "{{ deploy_public_key }}"
+
+    - name: Allow sudo without a password
+      ansible.builtin.copy:
+        content: "deploy ALL=(ALL) NOPASSWD: ALL\n"
+        dest: /etc/sudoers.d/deploy
+        owner: root
+        group: root
+        mode: "0440"
+        validate: /usr/sbin/visudo -cf %s
+```
+
+```bash
+make bootstrap
+make ping
+```
+
+Some providers give you a different initial user. In that case, use `make bootstrap BOOTSTRAP_USER=ubuntu`. If the initial access uses a password, install `sshpass` and add `ARGS=--ask-pass`.
+
+> Passwordless `sudo` is convenient for automation, but it makes your SSH key the only protection of the server. Protect it with a passphrase and use `ssh-agent`.
+
+## 6. Configure the base
+
+`site.yml`
+
+```yaml
+- name: Configure the server
+  hosts: all
+  roles:
+    - role: base
+      tags: base
+    - role: web
+      tags: web
+    - role: app
+      tags: app
+```
+
+Tags let you run just one part, which is how `make deploy` publishes only the application.
+
+`roles/base/tasks/main.yml`
+
+```yaml
+- name: Install the base packages
+  ansible.builtin.apt:
+    name: [ca-certificates, sqlite3, ufw, unattended-upgrades]
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Set the time zone
+  community.general.timezone:
+    name: "{{ timezone }}"
+
+- name: Enable automatic security updates
+  ansible.builtin.copy:
+    content: |
+      APT::Periodic::Update-Package-Lists "1";
+      APT::Periodic::Unattended-Upgrade "1";
+    dest: /etc/apt/apt.conf.d/20auto-upgrades
+    owner: root
+    group: root
+    mode: "0644"
+
+# sshd keeps the first value it reads, so the file must sort before the others.
+- name: Harden SSH
+  ansible.builtin.copy:
+    content: |
+      PermitRootLogin no
+      PasswordAuthentication no
+      KbdInteractiveAuthentication no
+      X11Forwarding no
+    dest: /etc/ssh/sshd_config.d/00-hardening.conf
+    owner: root
+    group: root
+    mode: "0600"
+    validate: /usr/sbin/sshd -t -f %s
+  notify: Reload SSH
+
+- name: Allow SSH, HTTP and HTTPS
+  community.general.ufw:
+    rule: allow
+    port: "{{ item }}"
+    proto: tcp
+  loop: ["22", "80", "443"]
+
+- name: Enable the firewall and block everything else
+  community.general.ufw:
+    state: enabled
+    default: deny
+    direction: incoming
+```
+
+Two details keep you from being locked out:
+
+- the `validate` option tests the SSH file before writing it;
+- port 22 is allowed before the firewall is enabled.
+
+The name `00-hardening.conf` also matters. Ubuntu cloud images ship a `50-cloud-init.conf` that may turn password login back on, and SSH uses the first value it finds.
+
+`roles/base/handlers/main.yml`
+
+```yaml
+- name: Reload SSH
+  ansible.builtin.systemd_service:
+    name: ssh
+    state: reloaded
+```
+
+> On the first run, keep an SSH session open in another terminal until you confirm that you can log in as `deploy`.
+
+## 7. Configure Nginx and HTTPS
+
+The certificate creates an ordering problem: Let's Encrypt must reach the site over HTTP, but the HTTPS configuration is only valid once the certificate exists. The role solves this in steps, using `flush_handlers` to reload Nginx midway.
+
+`roles/web/tasks/main.yml`
+
+```yaml
+- name: Install Nginx and Certbot
+  ansible.builtin.apt:
+    name: [nginx, certbot]
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Create the site directories
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  loop: [/var/www/imoveis, /var/www/acme]
+
+- name: Remove the default site
+  ansible.builtin.file:
+    path: /etc/nginx/sites-enabled/default
+    state: absent
+  notify: Reload Nginx
+
+- name: Configure the routes
+  ansible.builtin.template:
+    src: routes.conf.j2
+    dest: /etc/nginx/snippets/imoveis.conf
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Reload Nginx
+
+- name: Configure HTTP
+  ansible.builtin.template:
+    src: http.conf.j2
+    dest: /etc/nginx/conf.d/imoveis-http.conf
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Reload Nginx
+
+# Let's Encrypt reaches the server over HTTP, so Nginx must be ready first.
+- name: Apply the HTTP configuration
+  ansible.builtin.meta: flush_handlers
+
+- name: Request the certificate
+  ansible.builtin.command:
+    argv: "{{ certbot_command + certbot_extra_args }}"
+    creates: /etc/letsencrypt/live/{{ app_domain }}/fullchain.pem
+  vars:
+    certbot_command:
+      - certbot
+      - certonly
+      - --non-interactive
+      - --agree-tos
+      - --email={{ certbot_email }}
+      - --webroot
+      - --webroot-path=/var/www/acme
+      - --domain={{ app_domain }}
+      - --deploy-hook=systemctl reload nginx
+  when: https_enabled
+
+- name: Configure HTTPS
+  ansible.builtin.template:
+    src: https.conf.j2
+    dest: /etc/nginx/conf.d/imoveis-https.conf
+    owner: root
+    group: root
+    mode: "0644"
+  when: https_enabled
+  notify: Reload Nginx
+```
+
+The `creates` argument avoids a new request when the certificate already exists. Renewal is handled by the timer that comes with the Certbot package, and `--deploy-hook` reloads Nginx after each one.
+
+`roles/web/handlers/main.yml`
+
+```yaml
+- name: Test the Nginx configuration
+  ansible.builtin.command: nginx -t
+  changed_when: false
+  listen: Reload Nginx
+
+- name: Apply the Nginx configuration
+  ansible.builtin.systemd_service:
+    name: nginx
+    state: reloaded
+  listen: Reload Nginx
+```
+
+If `nginx -t` finds an error, the run stops and Nginx keeps its previous configuration.
+
+`roles/web/templates/routes.conf.j2`
+
+```nginx
+root /var/www/imoveis;
+
+location /api/ {
+    proxy_pass http://127.0.0.1:8080;
+    proxy_set_header Host $host;
+    proxy_set_header X-Real-IP $remote_addr;
+    proxy_set_header X-Forwarded-Proto $scheme;
+}
+
+location /assets/ {
+    add_header Cache-Control "public, max-age=31536000, immutable";
+}
+
+location / {
+    try_files $uri /index.html;
+}
+```
+
+`roles/web/templates/http.conf.j2`
+
+```nginx
+server {
+    listen 80;
+    listen [::]:80;
+    server_name {{ app_domain }};
+
+    location /.well-known/acme-challenge/ {
+        root /var/www/acme;
+    }
+
+{% if https_enabled %}
+    location / {
+        return 301 https://$host$request_uri;
+    }
+{% else %}
+    include snippets/imoveis.conf;
+{% endif %}
+}
+```
+
+`roles/web/templates/https.conf.j2`
+
+```nginx
+server {
+    listen 443 ssl;
+    listen [::]:443 ssl;
+    http2 on;
+    server_name {{ app_domain }};
+
+    ssl_certificate /etc/letsencrypt/live/{{ app_domain }}/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/{{ app_domain }}/privkey.pem;
+    ssl_protocols TLSv1.2 TLSv1.3;
+
+    include snippets/imoveis.conf;
+}
+```
+
+> Let's Encrypt limits the number of requests. For testing, use `certbot_extra_args: ["--staging"]`. Afterwards, delete the test certificate with `sudo certbot delete` on the server, empty the list and run it again.
+
+## 8. Publish the application
+
+This role reuses the binary, `web/dist` and `deploy/imoveis.service` from the previous article.
+
+`roles/app/tasks/main.yml`
+
+```yaml
+- name: Install the API
+  ansible.builtin.copy:
+    src: "{{ playbook_dir }}/../bin/imoveis-api"
+    dest: /usr/local/bin/imoveis-api
+    owner: root
+    group: root
+    mode: "0755"
+  notify: Restart the API
+
+- name: Write the settings
+  ansible.builtin.template:
+    src: imoveis.env.j2
+    dest: /etc/imoveis.env
+    owner: root
+    group: root
+    mode: "0600"
+  diff: false
+  notify: Restart the API
+
+- name: Install the API service
+  ansible.builtin.copy:
+    src: "{{ playbook_dir }}/../deploy/imoveis.service"
+    dest: /etc/systemd/system/imoveis.service
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart the API
+
+- name: Enable the API
+  ansible.builtin.systemd_service:
+    name: imoveis
+    enabled: true
+    state: started
+    daemon_reload: true
+
+- name: Publish the front end
+  ansible.builtin.copy:
+    src: "{{ playbook_dir }}/../web/dist/"
+    dest: /var/www/imoveis/
+    owner: root
+    group: root
+    mode: "0644"
+    directory_mode: "0755"
+
+- name: Install the backup units
+  ansible.builtin.template:
+    src: "{{ item }}.j2"
+    dest: /etc/systemd/system/{{ item }}
+    owner: root
+    group: root
+    mode: "0644"
+  loop: [imoveis-backup.service, imoveis-backup.timer]
+
+- name: Schedule the backup
+  ansible.builtin.systemd_service:
+    name: imoveis-backup.timer
+    enabled: true
+    state: started
+    daemon_reload: true
+
+- name: Restart the API now if something changed
+  ansible.builtin.meta: flush_handlers
+
+- name: Wait for the API to answer
+  ansible.builtin.uri:
+    url: http://127.0.0.1:8080/healthz
+    status_code: 204
+  register: app_health
+  until: app_health is succeeded
+  retries: 10
+  delay: 1
+```
+
+The last task queries `/healthz`. If the API does not answer, the deployment fails in front of you instead of silently.
+
+`roles/app/handlers/main.yml`
+
+```yaml
+- name: Restart the API
+  ansible.builtin.systemd_service:
+    name: imoveis
+    state: restarted
+    daemon_reload: true
+```
+
+`roles/app/templates/imoveis.env.j2`
+
+```ini
+FEED_URL={{ app_feed_url }}
+SYNC_INTERVAL={{ app_sync_interval }}
+```
+
+### Schedule the backup
+
+SQLite's `.backup` command makes a consistent copy while the API is running. Copies older than seven days are removed.
+
+`roles/app/templates/imoveis-backup.service.j2`
+
+```ini
+[Unit]
+Description=Imoveis database backup
+
+[Service]
+Type=oneshot
+UMask=0077
+ExecStart=/usr/bin/mkdir -p /var/backups/imoveis
+ExecStart=/bin/sh -c 'sqlite3 /var/lib/imoveis/imoveis.db ".backup /var/backups/imoveis/$(date +%%F-%%H%%M%%S).db"'
+ExecStart=/usr/bin/find /var/backups/imoveis -name "*.db" -mtime +7 -delete
+```
+
+`roles/app/templates/imoveis-backup.timer.j2`
+
+```ini
+[Unit]
+Description=Daily imoveis database backup
+
+[Timer]
+OnCalendar=*-*-* 03:30:00
+RandomizedDelaySec=15m
+Persistent=true
+
+[Install]
+WantedBy=timers.target
+```
+
+## 9. Run it
+
+```bash
+make lint
+make provision
+```
+
+At the end, Ansible shows a summary. Run `make provision` again: you should see `changed=0`, a sign that the server is in the described state.
+
+From then on, daily work looks like this:
+
+| Command | When to use it |
+| --- | --- |
+| `make deploy` | Publish a new version |
+| `make check` | See the differences before applying them |
+| `make provision` | Apply configuration changes |
+| `make logs` | Read the API logs |
+| `make backup` | Download a copy of the database |
+| `make upgrade` | Upgrade the packages and reboot if needed |
+
+Use `make check` after the first provisioning. On an empty server it fails, because it simulates tasks that depend on packages not installed yet.
+
+For an ARM server, build with `make deploy GOARCH=arm64`.
+
+### Secrets in the output
+
+Since Ansible 15, values that come from the vault appear as `$REDACTED$` in command output. The protection covers only current values: when you change a token, `make check` would show the old one, read from the server. That is why the task that writes `/etc/imoveis.env` uses `diff: false`.
+
+## 10. Upgrade and make copies
+
+Security fixes are installed automatically. For the other updates, a separate playbook reboots the server only when needed.
+
+`upgrade.yml`
+
+```yaml
+- name: Upgrade the system
+  hosts: all
+  serial: 1
+  tasks:
+    - name: Upgrade the packages
+      ansible.builtin.apt:
+        upgrade: safe
+        update_cache: true
+        autoremove: true
+
+    - name: Check whether a reboot is needed
+      ansible.builtin.stat:
+        path: /var/run/reboot-required
+      register: reboot_required
+
+    - name: Reboot
+      ansible.builtin.reboot:
+      when: reboot_required.stat.exists
+```
+
+A backup kept only on the VPS is lost along with it. This playbook makes a fresh copy and downloads it to `backups/`:
+
+`backup.yml`
+
+```yaml
+- name: Download a fresh backup
+  hosts: all
+  tasks:
+    - name: Run the backup now
+      ansible.builtin.systemd_service:
+        name: imoveis-backup.service
+        state: started
+
+    - name: Find the newest file
+      ansible.builtin.find:
+        paths: /var/backups/imoveis
+        patterns: "*.db"
+      register: backups
+
+    - name: Download it
+      ansible.builtin.fetch:
+        src: "{{ (backups.files | sort(attribute='mtime') | last).path }}"
+        dest: "backups/{{ inventory_hostname }}/"
+        flat: true
+```
+
+## Add another environment
+
+Copy `inventory/production` to `inventory/staging`, adjust the IP and the domain, and choose the environment when calling:
+
+```bash
+make bootstrap INVENTORY=inventory/staging
+make provision INVENTORY=inventory/staging
+```
+
+## Common problems
+
+| Message | What to check |
+| --- | --- |
+| `Permission denied (publickey)` | Inventory user and key loaded in `ssh-agent` |
+| `REMOTE HOST IDENTIFICATION HAS CHANGED` | If you recreated the VPS, remove the old key with `ssh-keygen -R IP` |
+| `missing separator` | Spaces instead of tabs in the Makefile |
+| Certificate request fails | Domain DNS and port 80 open in the provider's panel |
+| The API does not answer | `make logs` |
+
+## Next steps
+
+- **PostgreSQL:** create a role with the modules from the `community.postgresql` collection and pass `DATABASE_URL` through the vault.
+- **CI:** run `make deploy` in GitHub Actions, with the SSH key and the vault password stored as repository secrets.
+- **Creating the VPS:** Ansible configures the machine, but creating it and managing DNS is usually a job for OpenTofu or Terraform.
+- **Role tests:** Molecule creates disposable machines to validate each change.
+
+## Conclusion
+
+The server is now described in versioned files. If the VPS is lost, create another one, change the IP and the DNS, run `make bootstrap` and `make provision`, and restore the latest backup.
+
+## References
+
+Official documentation:
+
+- [Ansible: releases and maintenance](https://docs.ansible.com/projects/ansible/latest/reference_appendices/release_and_maintenance.html)
+- [Ansible: installation](https://docs.ansible.com/projects/ansible/latest/installation_guide/intro_installation.html)
+- [Ansible 15: porting guide](https://docs.ansible.com/projects/ansible/latest/porting_guides/porting_guide_15.html)
+- [Ansible: secret masking](https://docs.ansible.com/projects/ansible/latest/playbook_guide/playbooks_secret_masking.html)
+- [Ansible: sample setup](https://docs.ansible.com/projects/ansible/latest/tips_tricks/sample_setup.html)
+- [Ansible: roles](https://docs.ansible.com/projects/ansible/latest/playbook_guide/playbooks_reuse_roles.html)
+- [Ansible: Vault](https://docs.ansible.com/projects/ansible/latest/vault_guide/index.html)
+- [Ansible: check mode and diff](https://docs.ansible.com/projects/ansible/latest/playbook_guide/playbooks_checkmode.html)
+- [systemd_service module](https://docs.ansible.com/projects/ansible/latest/collections/ansible/builtin/systemd_service_module.html)
+- [ufw module](https://docs.ansible.com/projects/ansible/latest/collections/community/general/ufw_module.html)
+- [ansible-lint](https://docs.ansible.com/projects/lint/)
+- [uv](https://docs.astral.sh/uv/)
+- [GNU Make](https://www.gnu.org/software/make/manual/)
+- [Certbot: user guide](https://eff-certbot.readthedocs.io/en/stable/using.html)
+
+## Related articles and videos
+
+Articles:
+
+- [Ansible tutorial: your first playbook on a VPS](https://www.ssdnodes.com/learn/ansible-tutorial-first-playbook-vps), SSD Nodes, December 2026
+- [How to Install Ansible on Ubuntu 26.04](https://www.cherryservers.com/blog/install-ansible-ubuntu-26-04), Cherry Servers, August 2026
+
+Videos:
+
+- [Ansible for Complete Beginners: Creating Your First Playbook](https://www.youtube.com/watch?v=CMB5GCexb84), Learn Linux TV, October 2026
+- [Ansible: entenda de vez esta tecnologia](https://www.youtube.com/watch?v=HStdj5sGcC0), Prof. Juliano Ramos, November 2026 (Portuguese)
+- [Ansible do Zero #01](https://www.youtube.com/watch?v=XZHXbwucGWk), AnsibleLAB, December 2026 (Portuguese)
+- [Descomplicando o Ansible, parte 1](https://www.youtube.com/watch?v=VOQ2ZnPkcQc), LINUXtips, October 2024 (Portuguese)

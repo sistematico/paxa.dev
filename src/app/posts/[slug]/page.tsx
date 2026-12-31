@@ -7,6 +7,7 @@ import { formatDate, getPosts } from "@/actions/posts";
 import { baseUrl } from "@/sitemap";
 import { ogImage } from "@/lib/og";
 import GiscusComments from "@/components/GiscusComments";
+import RelatedPosts from "@/components/RelatedPosts";
 
 export async function generateStaticParams() {
   const posts = getPosts();
@@ -109,6 +110,7 @@ export default async function Post({
       <article className="prose">
         <CustomMDX source={post.content} />
       </article>
+      <RelatedPosts slug={post.slug} />
       <GiscusComments />
     </section>
   );

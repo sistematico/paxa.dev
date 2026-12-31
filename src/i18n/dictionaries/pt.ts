@@ -122,6 +122,7 @@ const pt: Dictionary = {
     noPostsFound: "Nenhum post encontrado",
     noPostsFor: "para",
     seeAllPosts: "Ver todos os posts →",
+    relatedPosts: "Posts relacionados",
   },
   snippets: {
     title: "Snippets",
