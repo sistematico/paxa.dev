@@ -1,0 +1,143 @@
+---
+title: 'Automatic VPS Deploys with GitHub Actions'
+publishedAt: '2026-12-30'
+summary: 'A workflow that copies the project to a VPS over SSH and builds it with Bun and Vite on every push to main'
+category: 'DevOps'
+tags: ['GitHub Actions', 'Deploy', 'VPS', 'SSH', 'Bun', 'Vite']
+---
+
+On every push to `main`, GitHub Actions copies the project to the VPS over SCP and then runs a script over SSH that installs the dependencies and builds the site.
+
+## Prerequisites
+
+- A VPS with SSH access and [Bun](https://bun.sh) installed for the deploy user
+- The project directory created on the VPS and writable by that user
+- A web server (Nginx, for example) pointing to the project's `dist` folder, not to its root
+
+## Secrets
+
+Add them under **Settings → Secrets and variables → Actions**, or from the terminal with the [GitHub CLI](https://cli.github.com), which prompts for each value:
+
+```bash
+gh secret set SSH_HOST
+gh secret set SSH_PORT
+gh secret set SSH_USER
+gh secret set SSH_PASS
+gh secret set PROJECT_PATH
+```
+
+| Secret | Example |
+| --- | --- |
+| `SSH_HOST` | `203.0.113.10` |
+| `SSH_PORT` | `22` |
+| `SSH_USER` | `nginx` |
+| `SSH_PASS` | The SSH user's password |
+| `PROJECT_PATH` | `/var/www/example.com` |
+
+## Workflow
+
+Create `.github/workflows/deploy.yml`:
+
+```yaml
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Copy files via SCP
+        uses: appleboy/scp-action@v1
+        with:
+          host: ${{ secrets.SSH_HOST }}
+          username: ${{ secrets.SSH_USER }}
+          password: ${{ secrets.SSH_PASS }}
+          port: ${{ secrets.SSH_PORT }}
+          source: "."
+          target: ${{ secrets.PROJECT_PATH }}
+
+  build:
+    runs-on: ubuntu-latest
+    needs: deploy
+    steps:
+      - name: Build on the VPS via SSH
+        uses: appleboy/ssh-action@v1
+        with:
+          host: ${{ secrets.SSH_HOST }}
+          username: ${{ secrets.SSH_USER }}
+          password: ${{ secrets.SSH_PASS }}
+          port: ${{ secrets.SSH_PORT }}
+          script: |
+            set -e
+            cd ${{ secrets.PROJECT_PATH }}
+            bash scripts/deploy.sh
+```
+
+- `needs: deploy` makes the build wait for the copy to finish.
+- `concurrency` queues deploys, so two pushes in a row don't change the VPS at the same time.
+- `persist-credentials: false` keeps the checkout token from being left in the Git configuration.
+
+## Deploy script
+
+Create `scripts/deploy.sh`:
+
+```bash
+#!/usr/bin/env bash
+
+set -euo pipefail
+
+export PATH="$HOME/.bun/bin:$PATH"
+
+bun install --frozen-lockfile
+bun run build
+```
+
+`PATH` is set here because the workflow's SSH session is not interactive and usually doesn't load `.bashrc`, where the Bun installer sets it up. `set -e` makes the workflow fail if the install or the build fails.
+
+`--frozen-lockfile` requires `bun.lock` to be committed.
+
+## Using an SSH key instead of a password
+
+This is the safer option. Generate a key just for deploys, authorize it on the VPS and save the private part as a secret:
+
+```bash
+ssh-keygen -t ed25519 -f ~/.ssh/deploy -N "" -C "github-actions"
+ssh-copy-id -i ~/.ssh/deploy.pub user@203.0.113.10
+gh secret set SSH_KEY < ~/.ssh/deploy
+```
+
+In both steps, replace the `password` line with:
+
+```yaml
+key: ${{ secrets.SSH_KEY }}
+```
+
+## Caveats
+
+- SCP doesn't remove files from the VPS that were deleted in the repository. The `rm: true` option of `scp-action` fixes that, but it deletes the entire target directory before copying, including `.env` and uploads.
+- Vite empties the `dist` folder on every build, so the site may be unavailable for a few moments.
+- Without the `fingerprint` option, neither action verifies the server's identity. To get the value, run this on the VPS:
+
+```bash
+ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub | cut -d ' ' -f2
+```
+
+## References
+
+- [Original gist](https://gist.github.com/sistematico/91e86b1f0be595dc4ac91a16348bde9e)
+- [appleboy/scp-action](https://github.com/appleboy/scp-action)
+- [appleboy/ssh-action](https://github.com/appleboy/ssh-action)

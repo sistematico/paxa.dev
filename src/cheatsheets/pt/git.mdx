@@ -8,14 +8,54 @@ tags: ["git", "versionamento", "cli"]
 
 # Git: Comandos Rápidos
 
+## Configuração inicial
+
+| Comando | Ação |
+| --- | --- |
+| `git config --global user.name "Seu Nome"` | Define o nome usado nos commits |
+| `git config --global user.email "voce@exemplo.com"` | Define o e-mail usado nos commits |
+| `git config --global init.defaultBranch main` | Usa `main` como branch inicial |
+| `git config --global pull.rebase true` | Faz `git pull` usar rebase por padrão |
+| `git config --global push.autoSetupRemote true` | Dispensa o `-u` no primeiro push |
+| `git config --global alias.st 'status -sb'` | Cria o atalho `git st` |
+| `git config --list --show-origin` | Lista as configurações e o arquivo de origem |
+
+## Criar e clonar
+
+| Comando | Ação |
+| --- | --- |
+| `git init` | Inicia um repositório no diretório atual |
+| `git clone <url>` | Clona um repositório |
+| `git clone --depth 1 <url>` | Clona só o commit mais recente |
+| `git clone -b <branch> <url>` | Clona já em uma branch específica |
+| `git clone --recurse-submodules <url>` | Clona incluindo os submódulos |
+
 ## Estado e histórico
 
 | Comando | Ação |
 | --- | --- |
 | `git status -sb` | Status resumido |
 | `git log --oneline --graph --decorate -20` | Histórico visual curto |
+| `git log --oneline --graph --all` | Histórico visual de todas as branches |
+| `git log -p -- <arquivo>` | Histórico de um arquivo com os diffs |
+| `git log --follow -- <arquivo>` | Histórico de um arquivo, mesmo após renomeado |
+| `git log --author="nome" --since="2 weeks ago"` | Filtra commits por autor e período |
+| `git log --grep="texto"` | Busca nas mensagens de commit |
+| `git show <commit>` | Mostra a mensagem e o diff de um commit |
+| `git show <commit>:<arquivo>` | Mostra um arquivo como estava no commit |
+| `git shortlog -sn` | Conta commits por autor |
+
+## Comparar alterações
+
+| Comando | Ação |
+| --- | --- |
 | `git diff` | Diferenças não staged |
 | `git diff --staged` | Diferenças staged |
+| `git diff HEAD` | Todas as diferenças desde o último commit |
+| `git diff main...HEAD` | O que a branch atual mudou desde que saiu da `main` |
+| `git diff --stat <a> <b>` | Resumo por arquivo entre dois commits ou branches |
+| `git diff --name-only <a> <b>` | Só os nomes dos arquivos alterados |
+| `git diff --word-diff` | Diferenças palavra por palavra |
 
 ## Fluxo diário
 
@@ -23,20 +63,133 @@ tags: ["git", "versionamento", "cli"]
 | --- | --- |
 | `git checkout -b feat/minha-feature` | Cria branch |
 | `git add .` | Adiciona mudanças |
+| `git add -p` | Escolhe trecho a trecho o que vai para o stage |
 | `git commit -m "feat: ..."` | Cria commit |
+| `git commit -am "fix: ..."` | Adiciona os arquivos já rastreados e cria commit |
 | `git pull --rebase origin main` | Atualiza branch sem merge commit |
 | `git push -u origin feat/minha-feature` | Publica branch |
+| `git mv <origem> <destino>` | Move ou renomeia um arquivo |
+| `git rm <arquivo>` | Remove o arquivo do disco e do repositório |
+
+## Branches
+
+| Comando | Ação |
+| --- | --- |
+| `git branch -vv` | Lista branches locais e o upstream de cada uma |
+| `git branch -a` | Lista branches locais e remotas |
+| `git switch <branch>` | Troca de branch |
+| `git switch -c <branch>` | Cria uma branch e troca para ela |
+| `git switch -` | Volta para a branch anterior |
+| `git branch -m <novo-nome>` | Renomeia a branch atual |
+| `git branch -d <branch>` | Apaga uma branch já mesclada |
+| `git branch -D <branch>` | ⚠️ Apaga a branch mesmo sem merge |
+| `git branch --merged main` | Lista branches já mescladas na `main` |
+
+## Merge, rebase e cherry-pick
+
+| Comando | Ação |
+| --- | --- |
+| `git merge <branch>` | Mescla uma branch na atual |
+| `git merge --no-ff <branch>` | Mescla sempre criando um merge commit |
+| `git merge --squash <branch>` | Junta tudo no stage para um único commit |
+| `git merge --abort` | Cancela um merge com conflitos |
+| `git rebase main` | Reaplica a branch atual sobre a `main` |
+| `git rebase -i HEAD~3` | Edita, junta ou reordena os últimos 3 commits |
+| `git rebase --continue` | Continua após resolver os conflitos |
+| `git rebase --abort` | Cancela o rebase |
+| `git cherry-pick <commit>` | Aplica um commit na branch atual |
+
+## Repositórios remotos
+
+| Comando | Ação |
+| --- | --- |
+| `git remote -v` | Lista os remotos e suas URLs |
+| `git remote add origin <url>` | Adiciona um remoto |
+| `git remote set-url origin <url>` | Troca a URL do remoto |
+| `git fetch --all --prune` | Busca tudo e remove referências a branches apagadas |
+| `git push origin --delete <branch>` | Apaga a branch no remoto |
+| `git push --force-with-lease` | ⚠️ Força o push, mas falha se houver commits que você não buscou |
 
 ## Correções rápidas
 
 | Comando | Ação |
 | --- | --- |
 | `git commit --amend` | Edita último commit |
+| `git commit --amend --no-edit` | Inclui o stage no último commit, sem mudar a mensagem |
 | `git restore --staged <arquivo>` | Remove do stage |
-| `git restore <arquivo>` | Descarta alterações locais |
+| `git restore <arquivo>` | ⚠️ Descarta alterações locais |
+| `git restore --source=<commit> <arquivo>` | ⚠️ Restaura o arquivo como estava no commit |
+| `git rm --cached <arquivo>` | Para de rastrear o arquivo, mantendo-o no disco |
+| `git revert <commit>` | Cria um commit que desfaz outro |
+| `git reset --soft HEAD~1` | Desfaz o último commit e mantém tudo no stage |
+| `git reset HEAD~1` | Desfaz o último commit e tira as mudanças do stage |
+| `git reset --hard HEAD~1` | ⚠️ Apaga o último commit e as alterações locais |
+
+## Stash
+
+| Comando | Ação |
+| --- | --- |
 | `git stash push -m "wip"` | Salva trabalho temporário |
+| `git stash push -u -m "wip"` | Salva incluindo arquivos não rastreados |
+| `git stash list` | Lista os stashes |
+| `git stash show -p stash@{0}` | Mostra o diff de um stash |
 | `git stash pop` | Recupera stash |
+| `git stash apply stash@{1}` | Aplica um stash sem removê-lo da lista |
+| `git stash branch <branch>` | Cria uma branch a partir do stash |
+| `git stash drop stash@{0}` | ⚠️ Apaga um stash |
 
-## Dica
+## Tags
 
-Prefira `git pull --rebase` para manter um histórico linear em branches de feature.
+| Comando | Ação |
+| --- | --- |
+| `git tag` | Lista as tags |
+| `git tag -a v1.0.0 -m "v1.0.0"` | Cria uma tag anotada |
+| `git push origin v1.0.0` | Publica uma tag |
+| `git push --follow-tags` | Envia os commits e suas tags anotadas |
+| `git tag -d v1.0.0` | Apaga a tag local |
+| `git push origin --delete v1.0.0` | Apaga a tag no remoto |
+| `git describe --tags` | Mostra a tag mais próxima do commit atual |
+
+## Investigação e recuperação
+
+| Comando | Ação |
+| --- | --- |
+| `git blame <arquivo>` | Mostra quem alterou cada linha por último |
+| `git blame -L 10,20 <arquivo>` | Limita o blame às linhas 10 a 20 |
+| `git log -S "texto"` | Acha commits que adicionaram ou removeram o texto |
+| `git grep -n "texto"` | Busca nos arquivos rastreados |
+| `git bisect start` | Inicia a busca binária pelo commit que causou um bug |
+| `git bisect bad` | Marca o commit atual como ruim |
+| `git bisect good <commit>` | Marca um commit como bom |
+| `git bisect reset` | Encerra o bisect e volta ao ponto inicial |
+| `git reflog` | Lista por onde o `HEAD` passou, útil para achar commits perdidos |
+| `git branch <branch> <commit>` | Recupera um commit perdido em uma nova branch |
+
+## Worktrees e submódulos
+
+| Comando | Ação |
+| --- | --- |
+| `git worktree add ../hotfix main` | Abre a `main` em outro diretório, sem trocar a branch atual |
+| `git worktree list` | Lista os worktrees |
+| `git worktree remove ../hotfix` | Remove um worktree |
+| `git submodule add <url> <caminho>` | Adiciona um submódulo |
+| `git submodule update --init --recursive` | Baixa os submódulos do projeto |
+| `git submodule update --remote` | Atualiza os submódulos para o último commit remoto |
+
+## Limpeza e manutenção
+
+| Comando | Ação |
+| --- | --- |
+| `git clean -nd` | Simula a remoção de arquivos não rastreados |
+| `git clean -fd` | ⚠️ Remove arquivos e diretórios não rastreados |
+| `git clean -fdX` | ⚠️ Remove só os arquivos ignorados pelo `.gitignore` |
+| `git check-ignore -v <arquivo>` | Mostra qual regra ignora o arquivo |
+| `git count-objects -vH` | Mostra o espaço usado pelo repositório |
+| `git gc` | Compacta o repositório |
+| `git fsck` | Verifica a integridade do repositório |
+
+## Dicas
+
+- Prefira `git pull --rebase` para manter um histórico linear em branches de feature.
+- Comandos com ⚠️ podem descartar trabalho. Confira o `git status` antes.
+- `commit --amend`, `rebase` e `reset` reescrevem o histórico. Em commits já publicados em branches compartilhadas, use `git revert`.

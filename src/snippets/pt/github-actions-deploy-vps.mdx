@@ -1,0 +1,143 @@
+---
+title: 'Deploy automático em uma VPS com GitHub Actions'
+publishedAt: '2026-12-30'
+summary: 'Workflow que copia o projeto para a VPS via SSH e gera o build com Bun e Vite a cada push na main'
+category: 'DevOps'
+tags: ['GitHub Actions', 'Deploy', 'VPS', 'SSH', 'Bun', 'Vite']
+---
+
+A cada push na `main`, o GitHub Actions copia o projeto para a VPS via SCP e depois executa, via SSH, um script que instala as dependências e gera o build.
+
+## Pré-requisitos
+
+- Uma VPS com acesso SSH e o [Bun](https://bun.sh) instalado para o usuário do deploy
+- O diretório do projeto criado na VPS, com permissão de escrita para esse usuário
+- Um servidor web (Nginx, por exemplo) apontando para a pasta `dist` do projeto, e não para a raiz dele
+
+## Secrets
+
+Cadastre em **Settings → Secrets and variables → Actions**, ou pelo terminal com o [GitHub CLI](https://cli.github.com), que pede o valor de cada um:
+
+```bash
+gh secret set SSH_HOST
+gh secret set SSH_PORT
+gh secret set SSH_USER
+gh secret set SSH_PASS
+gh secret set PROJECT_PATH
+```
+
+| Secret | Exemplo |
+| --- | --- |
+| `SSH_HOST` | `203.0.113.10` |
+| `SSH_PORT` | `22` |
+| `SSH_USER` | `nginx` |
+| `SSH_PASS` | Senha do usuário SSH |
+| `PROJECT_PATH` | `/var/www/example.com` |
+
+## Workflow
+
+Crie o arquivo `.github/workflows/deploy.yml`:
+
+```yaml
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Copy files via SCP
+        uses: appleboy/scp-action@v1
+        with:
+          host: ${{ secrets.SSH_HOST }}
+          username: ${{ secrets.SSH_USER }}
+          password: ${{ secrets.SSH_PASS }}
+          port: ${{ secrets.SSH_PORT }}
+          source: "."
+          target: ${{ secrets.PROJECT_PATH }}
+
+  build:
+    runs-on: ubuntu-latest
+    needs: deploy
+    steps:
+      - name: Build on the VPS via SSH
+        uses: appleboy/ssh-action@v1
+        with:
+          host: ${{ secrets.SSH_HOST }}
+          username: ${{ secrets.SSH_USER }}
+          password: ${{ secrets.SSH_PASS }}
+          port: ${{ secrets.SSH_PORT }}
+          script: |
+            set -e
+            cd ${{ secrets.PROJECT_PATH }}
+            bash scripts/deploy.sh
+```
+
+- `needs: deploy` faz o build esperar o fim da cópia.
+- `concurrency` coloca os deploys em fila, para que dois pushes seguidos não alterem a VPS ao mesmo tempo.
+- `persist-credentials: false` evita que o token do checkout seja deixado na configuração do Git.
+
+## Script de deploy
+
+Crie o arquivo `scripts/deploy.sh`:
+
+```bash
+#!/usr/bin/env bash
+
+set -euo pipefail
+
+export PATH="$HOME/.bun/bin:$PATH"
+
+bun install --frozen-lockfile
+bun run build
+```
+
+O `PATH` é definido aqui porque a sessão SSH do workflow não é interativa e normalmente não carrega o `.bashrc`, onde o instalador do Bun faz essa configuração. Já o `set -e` faz o workflow falhar se a instalação ou o build falhar.
+
+O `--frozen-lockfile` exige que o `bun.lock` esteja versionado.
+
+## Usando chave SSH em vez de senha
+
+É a opção mais segura. Gere uma chave exclusiva para o deploy, autorize-a na VPS e salve a parte privada como secret:
+
+```bash
+ssh-keygen -t ed25519 -f ~/.ssh/deploy -N "" -C "github-actions"
+ssh-copy-id -i ~/.ssh/deploy.pub usuario@203.0.113.10
+gh secret set SSH_KEY < ~/.ssh/deploy
+```
+
+Nos dois steps, troque a linha `password` por:
+
+```yaml
+key: ${{ secrets.SSH_KEY }}
+```
+
+## Cuidados
+
+- O SCP não remove da VPS os arquivos apagados no repositório. A opção `rm: true` do `scp-action` resolve isso, mas apaga o diretório de destino inteiro antes da cópia, incluindo `.env` e uploads.
+- O Vite esvazia a pasta `dist` a cada build, então o site pode ficar indisponível por alguns instantes.
+- Sem a opção `fingerprint`, as duas actions não verificam a identidade do servidor. Para obter o valor, execute na VPS:
+
+```bash
+ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub | cut -d ' ' -f2
+```
+
+## Referências
+
+- [Gist original](https://gist.github.com/sistematico/91e86b1f0be595dc4ac91a16348bde9e)
+- [appleboy/scp-action](https://github.com/appleboy/scp-action)
+- [appleboy/ssh-action](https://github.com/appleboy/ssh-action)
