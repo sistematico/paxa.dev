@@ -16,6 +16,13 @@
   --color-accent: #f6821f;
   --color-accent-hover: #ff9a3c;
   --color-nav-link: #8a929b;
+
+  /* Code: always dark, in both themes, matching Shiki's "nord" */
+  --color-code-background: #1e2429;
+  --color-code-header: #1a1f24;
+  --color-code-foreground: #d8dee9;
+  --color-code-muted: #9aa5b1;
+  --text-code: 1.0625rem;
 }
 
 /* ── Light theme overrides ── */
@@ -361,6 +368,12 @@ p {
 }
 
 /* Shiki code blocks */
+.shiki-wrapper > pre {
+  @apply m-0 p-4 font-mono text-code leading-relaxed text-code-foreground;
+  /* Shiki sets the theme background inline */
+  background-color: transparent !important;
+}
+
 .shiki-wrapper code {
   @apply font-mono;
   counter-reset: line;
@@ -446,19 +459,24 @@ p {
   @apply border-border my-8;
 }
 
-/* Inline code */
+/* Inline code: same font and colors as the code blocks */
 .prose :not(pre) > code {
-  @apply bg-surface-alt text-accent px-1.5 py-0.5 rounded text-[0.875em] font-mono;
+  @apply rounded border border-border/50 bg-code-background px-1.5 py-0.5 font-mono text-[1em] text-code-foreground box-decoration-clone;
+}
+
+/* Linked code keeps the link color */
+.prose a code {
+  color: inherit;
 }
 
 /* Code block spacing */
-.prose > div:has(pre) {
+.prose .code-block {
   @apply my-6;
 }
 
 /* Table */
 .prose table {
-  @apply w-full border-collapse my-6 text-sm;
+  @apply w-full border-collapse my-6 text-base;
 }
 
 .prose thead {
@@ -478,21 +496,17 @@ p {
 }
 
 /* Cheatsheets: larger, easier to scan commands */
-.cheatsheet table {
-  @apply text-base;
-}
-
 .cheatsheet td {
   @apply py-3 align-middle;
 }
 
 .cheatsheet td > code {
-  @apply text-base px-2 py-1 box-decoration-clone;
+  @apply px-2 py-1;
 }
 
-/* Commands look like the code blocks: dark, on a single line */
+/* Commands: block-sized, on a single line */
 .cheatsheet td:first-child > code {
-  @apply inline-block max-w-full overflow-x-auto whitespace-nowrap align-middle rounded-md border border-border/50 bg-[#1e2429] px-3 py-1.5 text-[1.0625rem] text-[#e5e9f0];
+  @apply inline-block max-w-full overflow-x-auto whitespace-nowrap align-middle rounded-md px-3 py-1.5 text-code;
 }
 
 /* Keep the shortcut column on one line */
