@@ -1,15 +1,61 @@
 ---
-title: 'Pacman removing everything but essential packages'
+title: 'Pacman: removing everything but essential packages'
 publishedAt: '2026-07-02'
-summary: ''
+updatedAt: "2026-12-31"
+summary: 'Take Arch Linux back to a minimal install by marking every package as a dependency and removing the leftovers'
 category: 'Arch Linux'
 tags: ['Pacman']
 ---
 
-## Removing everything but essential packages
+The idea is to mark every package as a dependency, mark only the essential ones as explicitly installed again, and remove whatever became an orphan.
+
+> **Warning:** this removes the desktop environment, networking, bootloader and anything else missing from your list of essentials. Back up first.
+
+## Save the current list
+
+It lets you undo the marking or check later what was installed.
 
 ```bash
+pacman -Qqe > ~/explicit-packages.txt
+```
 
+## Mark everything as a dependency
+
+```bash
+sudo pacman -D --asdeps $(pacman -Qqe)
+```
+
+## Mark the essentials again
+
+Include everything you do **not** want to lose. Besides the base, think of the bootloader, networking, microcode, `sudo` and your editor.
+
+```bash
+sudo pacman -D --asexplicit base linux linux-firmware
+
+# Example extras; adjust to your system
+sudo pacman -D --asexplicit grub efibootmgr networkmanager sudo neovim
+```
+
+## Review and remove
+
+Review the list of orphans. `pacman` also removes their dependencies that nothing else uses, so read the final list before confirming.
+
+```bash
+pacman -Qdt
+```
+
+```bash
+sudo pacman -Rns $(pacman -Qdtq)
+```
+
+The `-n` flag also deletes the packages' configuration files, without creating `.pacsave` copies.
+
+## Changed your mind before removing?
+
+Restore the original marking from the saved list:
+
+```bash
+sudo pacman -D --asexplicit $(cat ~/explicit-packages.txt)
 ```
 
 ## References

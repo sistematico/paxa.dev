@@ -311,6 +311,78 @@ body {
   }
 }
 
+/* ── Silhouette behind the whole site ── */
+.paxa-watermark {
+  --paxa-watermark-size: min(95svh, 130vw);
+  position: fixed;
+  z-index: -1;
+  bottom: -2svh;
+  /* Bleeds off the left edge */
+  left: calc(var(--paxa-watermark-size) * -0.2);
+  width: var(--paxa-watermark-size);
+  aspect-ratio: 1;
+  pointer-events: none;
+  /* The SVG is only a mask, so the color is picked per theme */
+  background-color: #f1ebe4;
+  opacity: 0.04;
+  mask: url("/images/paxa-silhueta.svg") center / contain no-repeat;
+}
+
+[data-theme="light"] .paxa-watermark {
+  background-color: #2b3039;
+  opacity: 0.05;
+}
+
+@media print {
+  .paxa-watermark {
+    display: none;
+  }
+}
+
+/* ── Floating Paxá (home) ── */
+.floating-paxa {
+  --paxa-shadow: rgb(0 0 0 / 0.6);
+  /* Room for the upward movement, which scales with the image */
+  padding-top: 4%;
+}
+
+[data-theme="light"] .floating-paxa {
+  --paxa-shadow: rgb(43 48 57 / 0.3);
+}
+
+.floating-paxa-image {
+  animation: paxa-float 6s ease-in-out infinite;
+}
+
+/* Ground shadow: shrinks and fades as the figure rises */
+.floating-paxa-shadow {
+  width: 70%;
+  margin: 2% auto 0;
+  aspect-ratio: 12 / 1;
+  background: radial-gradient(closest-side, var(--paxa-shadow), transparent);
+  animation: paxa-shadow 6s ease-in-out infinite;
+}
+
+@keyframes paxa-float {
+  50% {
+    transform: translateY(-4%);
+  }
+}
+
+@keyframes paxa-shadow {
+  50% {
+    transform: scaleX(0.8);
+    opacity: 0.55;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .floating-paxa-image,
+  .floating-paxa-shadow {
+    animation: none;
+  }
+}
+
 /* ── Footer taglines ── */
 .footer-tagline {
   animation: footer-tagline 6s both;

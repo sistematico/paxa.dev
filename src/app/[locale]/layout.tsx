@@ -55,7 +55,7 @@ export default async function LocaleLayout({
         <script dangerouslySetInnerHTML={{ __html: preferencesScript }} />
         <link
           rel="shortcut icon"
-          href="/images/favicon.svg"
+          href="/images/paxa-favicon.svg"
           type="image/svg+xml"
           sizes="any"
         />
@@ -71,6 +71,7 @@ export default async function LocaleLayout({
         />
       </head>
       <body className="font-(family-name:--font-nunito)">
+        <div aria-hidden="true" className="paxa-watermark" />
         <LocaleDetector locale={safeLocale} />
         <TopLoader color="var(--color-accent)" showSpinner={true} />
         <ThemeProvider>

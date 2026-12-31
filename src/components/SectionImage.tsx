@@ -12,34 +12,21 @@ const positions = {
 
 export type SectionName = keyof typeof positions;
 
-export default function SectionImage({
-  section,
-  contained = false,
-}: {
-  section: SectionName;
-  /** Set when rendered inside a max-w-4xl column instead of the full container */
-  contained?: boolean;
-}) {
+export default function SectionImage({ section }: { section: SectionName }) {
   const base = `/images/sections/webp/${section}`;
 
   return (
     <img
       src={`${base}-1280.webp`}
       srcSet={`${base}-768.webp 768w, ${base}-1280.webp 1280w, ${base}.webp 2172w`}
-      sizes={
-        contained
-          ? "(min-width: 56rem) 54rem, 100vw"
-          : "(min-width: 96rem) 92rem, 100vw"
-      }
+      sizes="(min-width: 96rem) 92rem, 100vw"
       width={2172}
       height={724}
       // Decorative: the page heading already names the section
       alt=""
       fetchPriority="high"
       decoding="async"
-      className={`mb-8 w-full rounded-lg object-cover aspect-5/2 sm:aspect-3/1 ${
-        contained ? "" : "xl:aspect-4/1"
-      } ${positions[section]}`}
+      className={`mb-8 w-full rounded-lg object-cover aspect-5/2 sm:aspect-3/1 xl:aspect-4/1 ${positions[section]}`}
     />
   );
 }

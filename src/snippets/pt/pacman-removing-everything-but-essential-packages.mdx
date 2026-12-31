@@ -1,15 +1,61 @@
 ---
-title: 'Pacman removing everything but essential packages'
+title: 'Pacman: remover tudo, exceto os pacotes essenciais'
 publishedAt: '2026-07-02'
-summary: ''
+updatedAt: "2026-12-31"
+summary: 'Volte o Arch Linux a uma instalação mínima, marcando todos os pacotes como dependência e removendo os que sobrarem'
 category: 'Arch Linux'
 tags: ['Pacman']
 ---
 
-## Removing everything but essential packages
+A ideia é marcar todos os pacotes como dependência, remarcar só os essenciais como instalados explicitamente e remover o que ficou órfão.
+
+> **Atenção:** isso remove ambiente gráfico, rede, bootloader e tudo o que não estiver na lista de essenciais. Faça backup antes.
+
+## Salve a lista atual
+
+Ela permite desfazer a marcação ou consultar depois o que estava instalado.
 
 ```bash
+pacman -Qqe > ~/pacotes-explicitos.txt
+```
 
+## Marque tudo como dependência
+
+```bash
+sudo pacman -D --asdeps $(pacman -Qqe)
+```
+
+## Remarque os essenciais
+
+Inclua tudo o que você **não** quer perder. Além da base, pense no bootloader, na rede, no microcode, no `sudo` e no editor.
+
+```bash
+sudo pacman -D --asexplicit base linux linux-firmware
+
+# Exemplo de extras; ajuste ao seu sistema
+sudo pacman -D --asexplicit grub efibootmgr networkmanager sudo neovim
+```
+
+## Confira e remova
+
+Confira a lista de órfãos. O `pacman` também remove as dependências deles que ninguém mais usa, então leia a lista final antes de confirmar.
+
+```bash
+pacman -Qdt
+```
+
+```bash
+sudo pacman -Rns $(pacman -Qdtq)
+```
+
+O `-n` também apaga os arquivos de configuração dos pacotes, sem criar cópias `.pacsave`.
+
+## Desistiu antes de remover?
+
+Restaure a marcação original com a lista salva:
+
+```bash
+sudo pacman -D --asexplicit $(cat ~/pacotes-explicitos.txt)
 ```
 
 ## Referências
