@@ -1,7 +1,7 @@
 // src/components/Posts.tsx
 import Link from "next/link";
 import { formatDate, getPosts } from "@/actions/posts";
-import { ContentCard } from "@/components/Card";
+import { ContentCard } from "@/components/ContentCard";
 import type { Dictionary } from "@/i18n";
 
 interface PostsProps {
@@ -100,6 +100,7 @@ export default function Posts({
                   slug={post.slug}
                   metadata={post.metadata}
                   date={formatDate(post.metadata.publishedAt, false, locale)}
+                  locale={locale}
                   headingLevel="h3"
                 />
               </div>

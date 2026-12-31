@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import { CustomMDX } from "@/components/mdx-components";
 import Breadcrumb from "@/components/Breadcrumb";
+import EditedAt from "@/components/EditedAt";
 import PostViewCounter from "@/components/PostViewCounter";
 import TableOfContents from "@/components/TableOfContents";
 import { formatDate, getPosts } from "@/actions/posts";
@@ -36,6 +37,7 @@ export async function generateMetadata({
   const {
     title,
     publishedAt: publishedTime,
+    updatedAt: modifiedTime,
     summary: description,
     image,
   } = post.metadata;
@@ -49,6 +51,7 @@ export async function generateMetadata({
       description,
       type: "article",
       publishedTime,
+      modifiedTime,
       url: `${getBaseUrl(locale)}/posts/${post.slug}`,
       images: [previewImage],
     },
@@ -93,7 +96,7 @@ export default async function Post({
             "@type": "BlogPosting",
             headline: post.metadata.title,
             datePublished: post.metadata.publishedAt,
-            dateModified: post.metadata.publishedAt,
+            dateModified: post.metadata.updatedAt ?? post.metadata.publishedAt,
             description: post.metadata.summary,
             image: post.metadata.image
               ? `${baseUrl}${post.metadata.image}`
@@ -107,9 +110,16 @@ export default async function Post({
         {post.metadata.title}
       </h1>
       <div className="flex justify-between items-center mt-2 mb-8 text-sm">
-        <p className="text-sm text-muted">
-          {formatDate(post.metadata.publishedAt, false, locale)}
-        </p>
+        <div className="flex flex-wrap items-center gap-3 text-muted">
+          <time dateTime={post.metadata.publishedAt}>
+            {formatDate(post.metadata.publishedAt, false, locale)}
+          </time>
+          <EditedAt
+            publishedAt={post.metadata.publishedAt}
+            updatedAt={post.metadata.updatedAt}
+            locale={locale}
+          />
+        </div>
         <PostViewCounter slug={post.slug} />
       </div>
       <div className="lg:grid lg:grid-cols-[1fr_200px] lg:gap-10 lg:items-start">

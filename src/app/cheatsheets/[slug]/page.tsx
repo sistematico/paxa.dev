@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import Link from "next/link";
 import { CustomMDX } from "@/components/mdx-components";
 import Breadcrumb from "@/components/Breadcrumb";
+import EditedAt from "@/components/EditedAt";
 import BackLink from "@/components/BackLink";
 import { formatDate } from "@/actions/posts";
 import { getCheatSheets } from "@/actions/cheatsheets";
@@ -25,6 +26,7 @@ export async function generateMetadata({
   const {
     title,
     publishedAt: publishedTime,
+    updatedAt: modifiedTime,
     summary: description,
   } = cheatsheet.metadata;
 
@@ -36,6 +38,7 @@ export async function generateMetadata({
       description,
       type: "article",
       publishedTime,
+      modifiedTime,
       url: `${baseUrl}/cheatsheets/${cheatsheet.slug}`,
       images: [ogImage],
     },
@@ -77,7 +80,8 @@ export default async function CheatSheetPage({
             "@type": "Article",
             headline: cheatsheet.metadata.title,
             datePublished: cheatsheet.metadata.publishedAt,
-            dateModified: cheatsheet.metadata.publishedAt,
+            dateModified:
+              cheatsheet.metadata.updatedAt ?? cheatsheet.metadata.publishedAt,
             description: cheatsheet.metadata.summary,
             url: `${baseUrl}/cheatsheets/${cheatsheet.slug}`,
             author: {
@@ -92,10 +96,14 @@ export default async function CheatSheetPage({
         {cheatsheet.metadata.title}
       </h1>
 
-      <div className="flex items-center gap-3 mt-2 mb-8 text-sm">
+      <div className="flex flex-wrap items-center gap-3 mt-2 mb-8 text-sm">
         <time dateTime={cheatsheet.metadata.publishedAt} className="text-muted">
           {formatDate(cheatsheet.metadata.publishedAt, false)}
         </time>
+        <EditedAt
+          publishedAt={cheatsheet.metadata.publishedAt}
+          updatedAt={cheatsheet.metadata.updatedAt}
+        />
 
         {cheatsheet.metadata.category && (
           <>

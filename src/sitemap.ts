@@ -12,7 +12,7 @@ export default async function sitemap() {
     for (const post of posts) {
       entries.push({
         url: `${localeBase}/posts/${post.slug}`,
-        lastModified: post.metadata.publishedAt,
+        lastModified: post.metadata.updatedAt ?? post.metadata.publishedAt,
       });
     }
 

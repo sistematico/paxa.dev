@@ -10,7 +10,8 @@
     "lint": "biome check",
     "format": "biome format --write",
     "check": "tsc --noEmit",
-    "push": "drizzle-kit push"
+    "push": "drizzle-kit push",
+    "prepare": "git config core.hooksPath .githooks || true"
   },
   "dependencies": {
     "@giscus/react": "^3.1.0",

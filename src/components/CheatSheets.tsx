@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { formatDate } from "@/actions/posts";
-import { ContentCard } from "@/components/Card";
+import { ContentCard } from "@/components/ContentCard";
 import type { Dictionary } from "@/i18n";
 
 interface CheatSheetsProps {
@@ -9,6 +9,7 @@ interface CheatSheetsProps {
     metadata: {
       title: string;
       publishedAt: string;
+      updatedAt?: string;
       summary: string;
       category?: string;
       tags?: string[];
@@ -50,6 +51,7 @@ export default function CheatSheets({
           slug={cheatsheet.slug}
           metadata={cheatsheet.metadata}
           date={formatDate(cheatsheet.metadata.publishedAt, false, locale)}
+          locale={locale}
         />
       ))}
 

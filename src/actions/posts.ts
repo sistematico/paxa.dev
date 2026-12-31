@@ -5,6 +5,7 @@ import path from "node:path";
 type Metadata = {
   title: string;
   publishedAt: string;
+  updatedAt?: string;
   summary: string;
   image?: string;
   category?: string;

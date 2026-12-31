@@ -1,7 +1,7 @@
 // src/components/Snippets.tsx
 import Link from "next/link";
 import { formatDate } from "@/actions/posts";
-import { ContentCard } from "@/components/Card";
+import { ContentCard } from "@/components/ContentCard";
 import type { Dictionary } from "@/i18n";
 
 interface SnippetsProps {
@@ -10,6 +10,7 @@ interface SnippetsProps {
     metadata: {
       title: string;
       publishedAt: string;
+      updatedAt?: string;
       summary: string;
       category?: string;
       tags?: string[];
@@ -52,6 +53,7 @@ export default function Snippets({
           slug={snippet.slug}
           metadata={snippet.metadata}
           date={formatDate(snippet.metadata.publishedAt, false, locale)}
+          locale={locale}
         />
       ))}
 

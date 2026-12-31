@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import { CustomMDX } from "@/components/mdx-components";
 import Breadcrumb from "@/components/Breadcrumb";
+import EditedAt from "@/components/EditedAt";
 import { formatDate } from "@/actions/posts";
 import { getSnippets } from "@/actions/snippets";
 import { ogImage } from "@/lib/og";
@@ -34,6 +35,7 @@ export async function generateMetadata({
   const {
     title,
     publishedAt: publishedTime,
+    updatedAt: modifiedTime,
     summary: description,
   } = snippet.metadata;
 
@@ -45,6 +47,7 @@ export async function generateMetadata({
       description,
       type: "article",
       publishedTime,
+      modifiedTime,
       url: `${getBaseUrl(locale)}/snippets/${snippet.slug}`,
       images: [ogImage],
     },
@@ -88,7 +91,8 @@ export default async function SnippetPage({
             "@type": "BlogPosting",
             headline: snippet.metadata.title,
             datePublished: snippet.metadata.publishedAt,
-            dateModified: snippet.metadata.publishedAt,
+            dateModified:
+              snippet.metadata.updatedAt ?? snippet.metadata.publishedAt,
             description: snippet.metadata.summary,
             url: `${getBaseUrl(locale)}/snippets/${snippet.slug}`,
             author: { "@type": "Person", name: "Paxá" },
@@ -98,10 +102,15 @@ export default async function SnippetPage({
       <h1 className="title font-semibold text-2xl tracking-tighter">
         {snippet.metadata.title}
       </h1>
-      <div className="flex items-center gap-3 mt-2 mb-8 text-sm">
+      <div className="flex flex-wrap items-center gap-3 mt-2 mb-8 text-sm">
         <time dateTime={snippet.metadata.publishedAt} className="text-muted">
           {formatDate(snippet.metadata.publishedAt, false, locale)}
         </time>
+        <EditedAt
+          publishedAt={snippet.metadata.publishedAt}
+          updatedAt={snippet.metadata.updatedAt}
+          locale={locale}
+        />
         {snippet.metadata.category && (
           <>
             <span className="text-border">•</span>
