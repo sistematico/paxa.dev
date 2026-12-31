@@ -80,7 +80,7 @@ export default async function LocaleLayout({
               <main className="flex-1 container mx-auto px-1 md:px-4">
                 {children}
               </main>
-              <Footer />
+              <Footer dict={dict} />
             </div>
           </AudioPlayerProvider>
         </ThemeProvider>

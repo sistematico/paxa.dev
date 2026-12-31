@@ -113,6 +113,16 @@ const en: Dictionary = {
   toc: {
     title: "On this page",
   },
+  footer: {
+    taglines: [
+      "Where code meets the digital desert",
+      "Crossing the dunes of the web since 1997",
+      "Every line of code tells a story",
+      "An oasis of Linux, servers and coffee",
+      "Taming server storms",
+      "Mirages don't pass code review",
+    ],
+  },
 };
 
 export default en;

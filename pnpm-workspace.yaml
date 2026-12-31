@@ -1,6 +1,7 @@
 overrides:
   esbuild: ">=0.28.1"
   baseline-browser-mapping: "^2.11.0"
+  "fflate@>=0.7.0 <0.7.5": "^0.7.5"
 
 ignoredBuiltDependencies:
   - "@esbuild-kit/core-utils"

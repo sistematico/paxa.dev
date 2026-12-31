@@ -1,6 +1,8 @@
 "use client";
 
 import HomepageViewCounter from "@/components/HomepageViewCounter";
+import TaglineCarousel from "@/components/TaglineCarousel";
+import type { Dictionary } from "@/i18n/types";
 
 // Inline SVGs instead of react-simple-icons: its icons always render a <title>,
 // which link-preview crawlers (LinkedIn) can mistake for the page title.
@@ -22,12 +24,19 @@ function SocialIcon({ path, className }: { path: string; className: string }) {
   );
 }
 
-export default function Footer() {
+interface FooterProps {
+  dict: Dictionary;
+}
+
+export default function Footer({ dict }: FooterProps) {
   return (
     <footer className="border-t border-border/50 text-muted text-xs py-4">
       <div className="container mx-auto px-4 flex flex-col md:flex-row md:justify-between items-center gap-2">
         <span>&copy; {new Date().getFullYear()} Paxá</span>
-        <HomepageViewCounter />
+        {/* Temporary: the counter keeps counting while the taglines take its
+            place. To bring it back, drop `hidden` and the carousel. */}
+        <HomepageViewCounter hidden />
+        <TaglineCarousel taglines={dict.footer.taglines} />
         <div className="flex items-center gap-3">
           <a
             className="text-muted hover:text-foreground transition-colors"

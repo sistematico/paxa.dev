@@ -304,6 +304,50 @@ body {
   }
 }
 
+/* ── Footer taglines ── */
+.footer-tagline {
+  animation: footer-tagline 6s both;
+}
+
+@keyframes footer-tagline {
+  0% {
+    opacity: 0;
+    filter: blur(6px);
+    transform: translateY(6px);
+    animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  15%,
+  87% {
+    opacity: 1;
+    filter: blur(0);
+    transform: none;
+    animation-timing-function: cubic-bezier(0.64, 0, 0.78, 0);
+  }
+  100% {
+    opacity: 0;
+    filter: blur(6px);
+    transform: translateY(-6px);
+  }
+}
+
+/* Reduced motion: plain opacity fade, without blur or movement */
+@media (prefers-reduced-motion: reduce) {
+  .footer-tagline {
+    animation-name: footer-tagline-fade;
+  }
+}
+
+@keyframes footer-tagline-fade {
+  0%,
+  100% {
+    opacity: 0;
+  }
+  15%,
+  87% {
+    opacity: 1;
+  }
+}
+
 h1 {
   @apply font-bold mb-4;
 }

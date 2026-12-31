@@ -113,6 +113,16 @@ const pt: Dictionary = {
   toc: {
     title: "Índice",
   },
+  footer: {
+    taglines: [
+      "Onde o código encontra o deserto digital",
+      "Atravessando as dunas da web desde 1997",
+      "Cada linha de código conta uma história",
+      "Um oásis de Linux, servidores e café",
+      "Domando tempestades de servidores",
+      "Miragens não passam no code review",
+    ],
+  },
 };
 
 export default pt;

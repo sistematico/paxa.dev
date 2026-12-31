@@ -103,4 +103,7 @@ export interface Dictionary {
   toc: {
     title: string;
   };
+  footer: {
+    taglines: string[];
+  };
 }

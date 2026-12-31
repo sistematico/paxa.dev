@@ -9,7 +9,14 @@ interface ViewData {
   uniqueViews: number;
 }
 
-export default function HomepageViewCounter() {
+interface HomepageViewCounterProps {
+  /** When true, visits are still counted but nothing is rendered. */
+  hidden?: boolean;
+}
+
+export default function HomepageViewCounter({
+  hidden = false,
+}: HomepageViewCounterProps) {
   const [data, setData] = useState<ViewData | null>(null);
   const pathname = usePathname();
 
@@ -24,7 +31,7 @@ export default function HomepageViewCounter() {
       .catch(() => {});
   }, [pathname]);
 
-  if (!data) return null;
+  if (hidden || !data) return null;
 
   return (
     <div className="flex items-center gap-4 text-sm text-muted">
