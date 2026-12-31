@@ -1,0 +1,44 @@
+---
+title: 'Sticky Header and Footer with Tailwind CSS'
+publishedAt: '2026-12-31'
+summary: 'Header and footer that stay visible while scrolling, without position fixed or compensating padding'
+category: 'CSS'
+tags: ['TailwindCSS', 'CSS', 'Layout', 'Sticky']
+---
+
+The header sticks to the top and the footer to the bottom of the screen while the content scrolls. When there is little content, the footer still sits at the bottom of the screen.
+
+```html
+<div class="flex min-h-screen flex-col">
+  <header class="sticky top-0 z-50 bg-gray-300 p-4">
+    Header content
+  </header>
+
+  <main class="grow p-4">
+    <!-- Add more text for the scrollbar to appear -->
+    Page content
+  </main>
+
+  <footer class="sticky bottom-0 z-50 bg-gray-300 p-4">
+    Footer content
+  </footer>
+</div>
+```
+
+## How it works
+
+- `flex min-h-screen flex-col`: stacks the elements in a column at least as tall as the screen
+- `grow`: makes `main` take up the free space, pushing the footer to the bottom
+- `sticky top-0` and `sticky bottom-0`: pin the header and footer to the screen edges while scrolling
+- `z-50` and `bg-gray-300`: keep the content from showing over or through them
+
+## Tips
+
+- Unlike `fixed`, `sticky` keeps the element in the page flow, so `main` needs no padding to make up for their heights
+- If `sticky` doesn't work, look for `overflow-hidden`, `overflow-auto` or `overflow-scroll` on a parent element
+- To show the footer only at the end of the page, remove `sticky bottom-0 z-50` from it
+- In Tailwind CSS v4, use `grow` instead of `flex-grow`, which was removed
+
+## References
+
+- Adapted from [pmcnamee's answer on Stack Overflow](https://stackoverflow.com/a/75883619) ([CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/))

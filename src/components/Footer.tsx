@@ -35,7 +35,7 @@ export default function Footer({ dict }: FooterProps) {
         <span>&copy; {new Date().getFullYear()} Paxá</span>
         {/* Temporary: the counter keeps counting while the taglines take its
             place. To bring it back, drop `hidden` and the carousel. */}
-        <HomepageViewCounter hidden />
+        {/* <HomepageViewCounter hidden /> */}
         <TaglineCarousel taglines={dict.footer.taglines} />
         <div className="flex items-center gap-3">
           <a

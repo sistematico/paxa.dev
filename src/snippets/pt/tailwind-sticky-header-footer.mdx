@@ -1,0 +1,44 @@
+---
+title: 'Header e footer sticky com Tailwind CSS'
+publishedAt: '2026-12-31'
+summary: 'Header e footer sempre visíveis durante a rolagem, sem position fixed nem padding de compensação'
+category: 'CSS'
+tags: ['TailwindCSS', 'CSS', 'Layout', 'Sticky']
+---
+
+O header fica preso no topo e o footer na base da tela enquanto o conteúdo rola. Se houver pouco conteúdo, o footer continua no fim da tela.
+
+```html
+<div class="flex min-h-screen flex-col">
+  <header class="sticky top-0 z-50 bg-gray-300 p-4">
+    Conteúdo do header
+  </header>
+
+  <main class="grow p-4">
+    <!-- Adicione mais texto para a barra de rolagem aparecer -->
+    Conteúdo da página
+  </main>
+
+  <footer class="sticky bottom-0 z-50 bg-gray-300 p-4">
+    Conteúdo do footer
+  </footer>
+</div>
+```
+
+## Como funciona
+
+- `flex min-h-screen flex-col`: empilha os elementos em uma coluna com, no mínimo, a altura da tela
+- `grow`: faz o `main` ocupar o espaço livre e empurra o footer para o fim
+- `sticky top-0` e `sticky bottom-0`: prendem o header e o footer nas bordas da tela durante a rolagem
+- `z-50` e `bg-gray-300`: evitam que o conteúdo apareça por cima ou através deles
+
+## Dicas
+
+- Diferente de `fixed`, o `sticky` mantém o elemento no fluxo da página, então o `main` não precisa de padding para compensar as alturas
+- Se o `sticky` não funcionar, procure um `overflow-hidden`, `overflow-auto` ou `overflow-scroll` em algum elemento pai
+- Para o footer aparecer só no fim da página, remova `sticky bottom-0 z-50` dele
+- No Tailwind CSS v4, use `grow` no lugar de `flex-grow`, que foi removido
+
+## Referências
+
+- Adaptado da [resposta de pmcnamee no Stack Overflow](https://stackoverflow.com/a/75883619) ([CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/))
