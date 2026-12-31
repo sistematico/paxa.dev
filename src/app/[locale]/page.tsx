@@ -1,5 +1,7 @@
 import Link from "next/link";
 import FloatingPaxa from "@/components/FloatingPaxa";
+import Narration from "@/components/Narration";
+import narration from "@/data/narration.json";
 import { getDictionary } from "@/i18n";
 import type { Locale } from "@/i18n/config";
 
@@ -20,13 +22,16 @@ export default async function Home({
 
       <div className="min-w-0">
         <div className="mb-8">
-          <div className="text-xl md:text-2xl text-foreground font-semibold mb-1">
+          <div
+            data-narrated
+            className="text-xl md:text-2xl text-foreground font-semibold mb-1"
+          >
             {d.tagline}
           </div>
         </div>
 
         <div className="space-y-6 text-foreground">
-          <p className="md:text-xl leading-relaxed">
+          <p data-narrated className="md:text-xl leading-relaxed">
             {locale === "pt" ? (
               <>
                 Como um{" "}
@@ -44,7 +49,7 @@ export default async function Home({
             )}
           </p>
 
-          <p className="md:text-lg leading-relaxed">
+          <p data-narrated className="md:text-lg leading-relaxed">
             {locale === "pt" ? (
               <>
                 Há mais de{" "}
@@ -65,7 +70,7 @@ export default async function Home({
             )}
           </p>
 
-          <p className="md:text-lg leading-relaxed">
+          <p data-narrated className="md:text-lg leading-relaxed">
             {locale === "pt" ? (
               <>
                 Minha jornada através das areias tecnológicas me fez mestre em{" "}
@@ -97,10 +102,16 @@ export default async function Home({
             )}
           </p>
 
-          <p className="md:text-lg leading-relaxed">{d.p4}</p>
+          <p data-narrated className="md:text-lg leading-relaxed">
+            {d.p4}
+          </p>
 
-          <p className="text-muted italic mt-8">{d.p5}</p>
+          <p data-narrated className="text-muted italic mt-8">
+            {d.p5}
+          </p>
         </div>
+
+        <Narration {...narration[locale]} labels={d.narration} />
 
         <div className="mt-12 flex gap-4 justify-center flex-wrap">
           <Link

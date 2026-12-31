@@ -43,6 +43,13 @@ const pt: Dictionary = {
     p5: "Bem-vindo à tenda digital do Paxá — onde cada linha de código conta uma história.",
     exploreProjects: "Explorar Projetos",
     sendMessage: "Enviar Mensagem",
+    narration: {
+      title: "Ouça esta página",
+      play: "Ouvir a narração",
+      pause: "Pausar a narração",
+      seek: "Posição da narração",
+      speed: "Velocidade",
+    },
   },
   posts: {
     title: "Blog",

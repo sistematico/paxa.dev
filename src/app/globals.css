@@ -319,6 +319,44 @@ body {
   }
 }
 
+/* ── Narration player (home) ── */
+.narration-bar {
+  display: block;
+  width: 100%;
+  height: 1rem;
+  appearance: none;
+  background:
+    linear-gradient(
+      to right,
+      var(--color-accent) var(--progress, 0%),
+      color-mix(in srgb, var(--color-border) 60%, transparent) 0
+    )
+    center / 100% 4px no-repeat;
+  cursor: pointer;
+}
+
+.narration-bar::-webkit-slider-thumb {
+  appearance: none;
+  width: 0.75rem;
+  height: 0.75rem;
+  border-radius: 50%;
+  background: var(--color-accent);
+}
+
+.narration-bar::-moz-range-thumb {
+  width: 0.75rem;
+  height: 0.75rem;
+  border: 0;
+  border-radius: 50%;
+  background: var(--color-accent);
+}
+
+/* Word being spoken */
+::highlight(narration) {
+  background-color: var(--color-accent);
+  color: var(--color-background);
+}
+
 /* ── Footer taglines ── */
 .footer-tagline {
   animation: footer-tagline 6s both;

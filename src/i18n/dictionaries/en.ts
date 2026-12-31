@@ -43,6 +43,13 @@ const en: Dictionary = {
     p5: "Welcome to the Paxá's digital tent — where every line of code tells a story.",
     exploreProjects: "Explore Projects",
     sendMessage: "Send Message",
+    narration: {
+      title: "Narration",
+      play: "Play narration",
+      pause: "Pause narration",
+      seek: "Narration position",
+      speed: "Speed",
+    },
   },
   posts: {
     title: "Blog",

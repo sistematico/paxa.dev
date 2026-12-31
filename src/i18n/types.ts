@@ -40,6 +40,13 @@ export interface Dictionary {
     p5: string;
     exploreProjects: string;
     sendMessage: string;
+    narration: {
+      title: string;
+      play: string;
+      pause: string;
+      seek: string;
+      speed: string;
+    };
   };
   posts: {
     title: string;
