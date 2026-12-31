@@ -20,35 +20,55 @@ export default function CodeBlock({
     setTimeout(() => setCopied(false), 2000);
   }, [code]);
 
+  const isSingleLine = !code.includes("\n");
+
+  const copyButton = (
+    <button
+      type="button"
+      onClick={handleCopy}
+      className="flex shrink-0 items-center gap-1.5 text-xs text-[#9aa5b1] hover:text-white transition-colors"
+      aria-label="Copiar código"
+    >
+      {copied ? (
+        <>
+          <Check className="size-4" />
+          <span>Copiado!</span>
+        </>
+      ) : (
+        <>
+          <Copy className="size-4" />
+          <span className="hidden sm:inline">Copiar</span>
+        </>
+      )}
+    </button>
+  );
+
+  const codeContent = (
+    <div
+      className="shiki-wrapper min-w-0 flex-1 overflow-x-auto [&>pre]:p-4 [&>pre]:text-[1.0625rem] [&>pre]:leading-relaxed [&>pre]:!bg-transparent [&>pre]:m-0"
+      dangerouslySetInnerHTML={{ __html: html }}
+    />
+  );
+
+  // One-liners skip the header bar, which would be taller than the code itself
+  if (isSingleLine) {
+    return (
+      <div className="flex items-center rounded-lg border border-border bg-[#1e2429] overflow-hidden pr-4">
+        {codeContent}
+        {copyButton}
+      </div>
+    );
+  }
+
   return (
-    <div className="group relative rounded-lg border border-border bg-[#1e2429] overflow-hidden">
+    <div className="rounded-lg border border-border bg-[#1e2429] overflow-hidden">
       <div className="flex items-center justify-between px-4 py-2 border-b border-border/50 bg-[#1a1f24]">
-        <span className="text-xs font-mono text-muted select-none">
+        <span className="text-xs font-mono text-[#9aa5b1] select-none">
           {language || "code"}
         </span>
-        <button
-          type="button"
-          onClick={handleCopy}
-          className="flex items-center gap-1.5 text-xs text-muted hover:text-foreground transition-colors"
-          aria-label="Copiar código"
-        >
-          {copied ? (
-            <>
-              <Check className="size-3.5" />
-              <span>Copiado!</span>
-            </>
-          ) : (
-            <>
-              <Copy className="size-3.5" />
-              <span className="hidden sm:inline">Copiar</span>
-            </>
-          )}
-        </button>
+        {copyButton}
       </div>
-      <div
-        className="shiki-wrapper overflow-x-auto [&>pre]:p-4 [&>pre]:text-sm [&>pre]:leading-relaxed [&>pre]:!bg-transparent [&>pre]:m-0"
-        dangerouslySetInnerHTML={{ __html: html }}
-      />
+      {codeContent}
     </div>
   );
 }

@@ -435,20 +435,49 @@ p {
 
 /* Cheatsheets: larger, easier to scan commands */
 .cheatsheet table {
-  @apply text-base max-md:block max-md:overflow-x-auto;
+  @apply text-base;
 }
 
 .cheatsheet td {
-  @apply py-3 align-top;
+  @apply py-3 align-middle;
 }
 
 .cheatsheet td > code {
   @apply text-base px-2 py-1 box-decoration-clone;
 }
 
+/* Commands look like the code blocks: dark, on a single line */
+.cheatsheet td:first-child > code {
+  @apply inline-block max-w-full overflow-x-auto whitespace-nowrap align-middle rounded-md border border-border/50 bg-[#1e2429] px-3 py-1.5 text-[1.0625rem] text-[#e5e9f0];
+}
+
 /* Keep the shortcut column on one line */
 .cheatsheet td:not(:first-child):not(:last-child) > code {
   @apply whitespace-nowrap;
+}
+
+/* Small screens: stack each row so commands get the full width */
+@media (width < 48rem) {
+  .cheatsheet :is(table, tbody, tr, td) {
+    @apply block;
+  }
+
+  .cheatsheet thead,
+  .cheatsheet td[data-empty] {
+    @apply hidden;
+  }
+
+  .cheatsheet tr {
+    @apply border-b border-border/50 py-3;
+  }
+
+  .cheatsheet td {
+    @apply border-0 px-0 py-1;
+  }
+
+  .cheatsheet td:first-child > code {
+    @apply whitespace-normal wrap-anywhere;
+  }
 }
 
 /* Images */

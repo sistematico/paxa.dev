@@ -69,6 +69,11 @@ function Code({
   );
 }
 
+// Flags placeholder cells so the stacked mobile layout can hide them
+function Td(props: React.ComponentProps<"td">) {
+  return <td {...props} data-empty={props.children === "—" ? "" : undefined} />;
+}
+
 async function Pre({ children }: { children: React.ReactNode }) {
   let language: string | undefined;
   let codeString = "";
@@ -142,6 +147,7 @@ const components = {
   a: CustomLink,
   code: Code,
   pre: Pre,
+  td: Td,
   Table,
 };
 
