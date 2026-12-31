@@ -174,6 +174,13 @@ export default function TopLoader({
         top: 15px;
         right: 15px;
       }
+      /* While the menu button is shown: below the header, centered under it */
+      @media (width < 64rem) {
+        #nprogress .spinner {
+          top: 4.75rem;
+          right: calc(2.125rem - 9px);
+        }
+      }
       #nprogress .spinner-icon {
         width: 18px;
         height: 18px;
@@ -183,6 +190,27 @@ export default function TopLoader({
         border-left-color: ${color};
         border-radius: 50%;
         animation: nprogress-spinner 400ms linear infinite;
+      }
+      /* Vertically centered in the header, which is 4.25rem tall. On the side
+         it uses the margin around the container, when there is one, and never
+         reaches the last menu item */
+      @media (width >= 64rem) {
+        #nprogress .spinner {
+          --container: 64rem;
+          top: calc(2.125rem - 12px);
+          right: clamp(3px, (100vw - var(--container)) / 2, 15px);
+        }
+        #nprogress .spinner-icon {
+          width: 24px;
+          height: 24px;
+          border-width: 3px;
+        }
+      }
+      @media (width >= 80rem) {
+        #nprogress .spinner { --container: 80rem }
+      }
+      @media (width >= 96rem) {
+        #nprogress .spinner { --container: 96rem }
       }
       @keyframes nprogress-spinner {
         0% { transform: rotate(0deg) }

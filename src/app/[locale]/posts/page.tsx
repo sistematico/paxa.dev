@@ -1,5 +1,6 @@
 import Posts from "@/components/Posts";
 import Breadcrumb from "@/components/Breadcrumb";
+import FilterPanel from "@/components/FilterPanel";
 import SectionImage from "@/components/SectionImage";
 import { getAllCategories, getAllTags, getPosts } from "@/actions/posts";
 import { getDictionary } from "@/i18n";
@@ -88,35 +89,41 @@ export default async function BlogPage({
             clearLabel={d.clearFilters}
           />
 
-          <CategoryList
-            title={d.categories}
-            allLabel={d.all}
-            items={categories.map((cat) => ({
-              label: cat,
-              href: `/posts?category=${encodeURIComponent(cat)}${sp.tag ? `&tag=${encodeURIComponent(sp.tag)}` : ""}`,
-              active: sp.category === cat,
-            }))}
-            allHref="/posts"
-            allActive={!sp.category}
-          />
+          <FilterPanel
+            title={d.filters}
+            hint={`${d.categories} · ${d.tags}`}
+            activeCount={activeFilters.length}
+          >
+            <CategoryList
+              title={d.categories}
+              allLabel={d.all}
+              items={categories.map((cat) => ({
+                label: cat,
+                href: `/posts?category=${encodeURIComponent(cat)}${sp.tag ? `&tag=${encodeURIComponent(sp.tag)}` : ""}`,
+                active: sp.category === cat,
+              }))}
+              allHref="/posts"
+              allActive={!sp.category}
+            />
 
-          <PillCloud
-            title={d.tags}
-            items={tags.map((t) => ({
-              label: t,
-              href: `/posts?${sp.category ? `category=${encodeURIComponent(sp.category)}&` : ""}tag=${encodeURIComponent(t)}`,
-              active: sp.tag === t,
-            }))}
-          />
+            <PillCloud
+              title={d.tags}
+              items={tags.map((t) => ({
+                label: t,
+                href: `/posts?${sp.category ? `category=${encodeURIComponent(sp.category)}&` : ""}tag=${encodeURIComponent(t)}`,
+                active: sp.tag === t,
+              }))}
+            />
 
-          <Stats
-            title={d.stats}
-            items={[
-              { label: "Total:", value: allPosts.length },
-              { label: `${d.categories}:`, value: categories.length },
-              { label: `${d.tags}:`, value: tags.length },
-            ]}
-          />
+            <Stats
+              title={d.stats}
+              items={[
+                { label: "Total:", value: allPosts.length },
+                { label: `${d.categories}:`, value: categories.length },
+                { label: `${d.tags}:`, value: tags.length },
+              ]}
+            />
+          </FilterPanel>
         </aside>
 
         <section className="lg:col-span-3">

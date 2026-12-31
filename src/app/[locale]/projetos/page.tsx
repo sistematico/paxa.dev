@@ -1,5 +1,6 @@
 import ProjectsList from "@/components/ProjectsList";
 import Breadcrumb from "@/components/Breadcrumb";
+import FilterPanel from "@/components/FilterPanel";
 import SectionImage from "@/components/SectionImage";
 import { getProjects, getAllTechs } from "@/actions/projects";
 import { getDictionary } from "@/i18n";
@@ -61,22 +62,28 @@ export default async function ProjectsPage({
             clearLabel={d.clearFilters}
           />
 
-          <PillCloud
-            title={d.technologies}
-            items={techs.map((tech) => ({
-              label: tech,
-              href: `/projetos?tech=${encodeURIComponent(tech)}`,
-              active: sp.tech === tech,
-            }))}
-          />
+          <FilterPanel
+            title={d.filters}
+            hint={d.technologies}
+            activeCount={activeFilters.length}
+          >
+            <PillCloud
+              title={d.technologies}
+              items={techs.map((tech) => ({
+                label: tech,
+                href: `/projetos?tech=${encodeURIComponent(tech)}`,
+                active: sp.tech === tech,
+              }))}
+            />
 
-          <Stats
-            title={d.stats}
-            items={[
-              { label: dict.projects.totalProjects, value: projects.length },
-              { label: `${d.technologies}:`, value: techs.length },
-            ]}
-          />
+            <Stats
+              title={d.stats}
+              items={[
+                { label: dict.projects.totalProjects, value: projects.length },
+                { label: `${d.technologies}:`, value: techs.length },
+              ]}
+            />
+          </FilterPanel>
         </aside>
 
         <section className="lg:col-span-3">

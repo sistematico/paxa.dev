@@ -15,6 +15,7 @@ const en: Dictionary = {
     contact: "Contact",
   },
   common: {
+    filters: "Filters",
     activeFilters: "Active filters",
     clearFilters: "Clear",
     categories: "Categories",

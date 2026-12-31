@@ -36,6 +36,7 @@ export interface Dictionary {
     contact: string;
   };
   common: {
+    filters: string;
     activeFilters: string;
     clearFilters: string;
     categories: string;

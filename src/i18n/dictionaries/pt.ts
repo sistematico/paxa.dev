@@ -15,6 +15,7 @@ const pt: Dictionary = {
     contact: "Contato",
   },
   common: {
+    filters: "Filtros",
     activeFilters: "Filtros ativos",
     clearFilters: "Limpar",
     categories: "Categorias",

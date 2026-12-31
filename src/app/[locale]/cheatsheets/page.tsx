@@ -1,5 +1,6 @@
 import CheatSheets from "@/components/CheatSheets";
 import Breadcrumb from "@/components/Breadcrumb";
+import FilterPanel from "@/components/FilterPanel";
 import SectionImage from "@/components/SectionImage";
 import {
   getCheatSheets,
@@ -94,37 +95,43 @@ export default async function CheatSheetsPage({
             clearLabel={d.clearFilters}
           />
 
-          <CategoryList
-            title={d.categories}
-            allLabel={d.all}
-            items={categories.map((cat) => ({
-              label: cat,
-              href: `/cheatsheets?category=${encodeURIComponent(cat)}${sp.tag ? `&tag=${encodeURIComponent(sp.tag)}` : ""}`,
-              active: sp.category === cat,
-            }))}
-            allHref="/cheatsheets"
-            allActive={!sp.category}
-          />
+          <FilterPanel
+            title={d.filters}
+            hint={`${d.categories} · ${d.tags}`}
+            activeCount={activeFilters.length}
+          >
+            <CategoryList
+              title={d.categories}
+              allLabel={d.all}
+              items={categories.map((cat) => ({
+                label: cat,
+                href: `/cheatsheets?category=${encodeURIComponent(cat)}${sp.tag ? `&tag=${encodeURIComponent(sp.tag)}` : ""}`,
+                active: sp.category === cat,
+              }))}
+              allHref="/cheatsheets"
+              allActive={!sp.category}
+            />
 
-          <PillCloud
-            title={d.tags}
-            items={tags.map((t) => ({
-              label: t,
-              href: `/cheatsheets?${sp.category ? `category=${encodeURIComponent(sp.category)}&` : ""}tag=${encodeURIComponent(t)}`,
-              active: sp.tag === t,
-            }))}
-          />
+            <PillCloud
+              title={d.tags}
+              items={tags.map((t) => ({
+                label: t,
+                href: `/cheatsheets?${sp.category ? `category=${encodeURIComponent(sp.category)}&` : ""}tag=${encodeURIComponent(t)}`,
+                active: sp.tag === t,
+              }))}
+            />
 
-          <Stats
-            title={d.stats}
-            items={[
-              {
-                label: dict.cheatsheets.totalCheatSheets,
-                value: cheatsheets.length,
-              },
-              { label: `${d.categories}:`, value: categories.length },
-            ]}
-          />
+            <Stats
+              title={d.stats}
+              items={[
+                {
+                  label: dict.cheatsheets.totalCheatSheets,
+                  value: cheatsheets.length,
+                },
+                { label: `${d.categories}:`, value: categories.length },
+              ]}
+            />
+          </FilterPanel>
         </aside>
 
         <section className="lg:col-span-3">

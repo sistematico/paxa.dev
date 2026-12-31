@@ -1,5 +1,6 @@
 import Snippets from "@/components/Snippets";
 import Breadcrumb from "@/components/Breadcrumb";
+import FilterPanel from "@/components/FilterPanel";
 import SectionImage from "@/components/SectionImage";
 import { getSnippets, getAllCategories, getAllTags } from "@/actions/snippets";
 import { getDictionary } from "@/i18n";
@@ -88,34 +89,40 @@ export default async function SnippetsPage({
             clearLabel={d.clearFilters}
           />
 
-          <CategoryList
-            title={d.categories}
-            allLabel={d.all}
-            items={categories.map((cat) => ({
-              label: cat,
-              href: `/snippets?category=${encodeURIComponent(cat)}${sp.tag ? `&tag=${encodeURIComponent(sp.tag)}` : ""}`,
-              active: sp.category === cat,
-            }))}
-            allHref="/snippets"
-            allActive={!sp.category}
-          />
+          <FilterPanel
+            title={d.filters}
+            hint={`${d.categories} · ${d.tags}`}
+            activeCount={activeFilters.length}
+          >
+            <CategoryList
+              title={d.categories}
+              allLabel={d.all}
+              items={categories.map((cat) => ({
+                label: cat,
+                href: `/snippets?category=${encodeURIComponent(cat)}${sp.tag ? `&tag=${encodeURIComponent(sp.tag)}` : ""}`,
+                active: sp.category === cat,
+              }))}
+              allHref="/snippets"
+              allActive={!sp.category}
+            />
 
-          <PillCloud
-            title={d.tags}
-            items={tags.map((t) => ({
-              label: t,
-              href: `/snippets?${sp.category ? `category=${encodeURIComponent(sp.category)}&` : ""}tag=${encodeURIComponent(t)}`,
-              active: sp.tag === t,
-            }))}
-          />
+            <PillCloud
+              title={d.tags}
+              items={tags.map((t) => ({
+                label: t,
+                href: `/snippets?${sp.category ? `category=${encodeURIComponent(sp.category)}&` : ""}tag=${encodeURIComponent(t)}`,
+                active: sp.tag === t,
+              }))}
+            />
 
-          <Stats
-            title={d.stats}
-            items={[
-              { label: dict.snippets.totalSnippets, value: snippets.length },
-              { label: `${d.categories}:`, value: categories.length },
-            ]}
-          />
+            <Stats
+              title={d.stats}
+              items={[
+                { label: dict.snippets.totalSnippets, value: snippets.length },
+                { label: `${d.categories}:`, value: categories.length },
+              ]}
+            />
+          </FilterPanel>
         </aside>
 
         <section className="lg:col-span-3">

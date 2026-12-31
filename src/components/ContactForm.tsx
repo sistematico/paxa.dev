@@ -9,6 +9,10 @@ interface ContactFormProps {
   dict?: Dictionary["contact"];
 }
 
+// The inset shadow covers the color browsers give to autofilled fields
+const fieldClass =
+  "w-full px-4 py-2 rounded-lg border border-border bg-background text-foreground focus:border-accent focus:outline-none transition-colors autofill:shadow-[inset_0_0_0_100px_var(--color-background)] autofill:[-webkit-text-fill-color:var(--color-foreground)]";
+
 export default function ContactForm({ dict }: ContactFormProps) {
   const [state, formAction, isPending] = useActionState<
     ContactFormState,
@@ -25,22 +29,22 @@ export default function ContactForm({ dict }: ContactFormProps) {
 
   return (
     <div className="max-w-2xl mx-auto px-6">
-      <h2 className="text-3xl font-bold text-center mb-4 text-foreground">
+      <h2 className="text-3xl font-bold text-center mb-2 text-foreground">
         {dict?.formTitle ?? "Envie uma Mensagem"}
       </h2>
-      <p className="text-center text-muted mb-12">
+      <p className="text-center text-muted mb-8">
         {dict?.formDesc ?? "Tem um projeto em mente? Vamos conversar!"}
       </p>
 
       <form
         action={formAction}
-        className="space-y-6"
+        className="space-y-4"
         key={state.status === "success" ? Date.now() : undefined}
       >
         <div>
           <label
             htmlFor="name"
-            className="block text-sm font-semibold text-foreground mb-2"
+            className="block text-sm font-semibold text-foreground mb-1"
           >
             {dict?.nameLabel ?? "Nome"}
           </label>
@@ -50,14 +54,14 @@ export default function ContactForm({ dict }: ContactFormProps) {
             name="name"
             required
             defaultValue={state.formData?.name || ""}
-            className="w-full px-4 py-3 rounded-lg border border-border bg-surface text-foreground focus:border-accent focus:outline-none transition-colors"
+            className={fieldClass}
           />
         </div>
 
         <div>
           <label
             htmlFor="email"
-            className="block text-sm font-semibold text-foreground mb-2"
+            className="block text-sm font-semibold text-foreground mb-1"
           >
             {dict?.emailLabel ?? "E-mail"}
           </label>
@@ -67,14 +71,14 @@ export default function ContactForm({ dict }: ContactFormProps) {
             name="email"
             required
             defaultValue={state.formData?.email || ""}
-            className="w-full px-4 py-3 rounded-lg border border-border bg-surface text-foreground focus:border-accent focus:outline-none transition-colors"
+            className={fieldClass}
           />
         </div>
 
         <div>
           <label
             htmlFor="subject"
-            className="block text-sm font-semibold text-foreground mb-2"
+            className="block text-sm font-semibold text-foreground mb-1"
           >
             {dict?.subjectLabel ?? "Assunto"}
           </label>
@@ -84,14 +88,14 @@ export default function ContactForm({ dict }: ContactFormProps) {
             name="subject"
             required
             defaultValue={state.formData?.subject || ""}
-            className="w-full px-4 py-3 rounded-lg border border-border bg-surface text-foreground focus:border-accent focus:outline-none transition-colors"
+            className={fieldClass}
           />
         </div>
 
         <div>
           <label
             htmlFor="message"
-            className="block text-sm font-semibold text-foreground mb-2"
+            className="block text-sm font-semibold text-foreground mb-1"
           >
             {dict?.messageLabel ?? "Mensagem"}
           </label>
@@ -99,9 +103,9 @@ export default function ContactForm({ dict }: ContactFormProps) {
             id="message"
             name="message"
             required
-            rows={6}
+            rows={5}
             defaultValue={state.formData?.message || ""}
-            className="w-full px-4 py-3 rounded-lg border border-border bg-surface text-foreground focus:border-accent focus:outline-none transition-colors resize-none"
+            className={`${fieldClass} resize-none`}
           />
         </div>
 
@@ -126,7 +130,7 @@ export default function ContactForm({ dict }: ContactFormProps) {
         <button
           type="submit"
           disabled={isPending}
-          className="px-8 py-3 bg-surface-alt text-foreground rounded-lg font-medium border border-border hover:border-accent hover:text-accent transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+          className="px-8 py-2.5 bg-surface-alt text-foreground rounded-lg font-medium border border-border hover:border-accent hover:text-accent transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
         >
           {isPending
             ? (dict?.sendingButton ?? "Enviando...")
