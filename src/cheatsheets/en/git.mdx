@@ -10,40 +10,40 @@ tags: ["git", "version-control", "cli"]
 
 ## Initial setup
 
-| Command | Action |
-| --- | --- |
-| `git config --global user.name "Your Name"` | Set the name used in commits |
-| `git config --global user.email "you@example.com"` | Set the email used in commits |
-| `git config --global init.defaultBranch main` | Use `main` as the initial branch |
-| `git config --global pull.rebase true` | Make `git pull` rebase by default |
-| `git config --global push.autoSetupRemote true` | Remove the need for `-u` on the first push |
-| `git config --global alias.st 'status -sb'` | Create the `git st` shortcut |
-| `git config --list --show-origin` | List settings and the file each comes from |
+| Command | Shortcut | Action |
+| --- | --- | --- |
+| `git config --global user.name "Your Name"` | — | Set the name used in commits |
+| `git config --global user.email "you@example.com"` | — | Set the email used in commits |
+| `git config --global init.defaultBranch main` | — | Use `main` as the initial branch |
+| `git config --global pull.rebase true` | — | Make `git pull` rebase by default |
+| `git config --global push.autoSetupRemote true` | — | Remove the need for `-u` on the first push |
+| `git config --global alias.st 'status -sb'` | — | Create the `git st` shortcut |
+| `git config --list --show-origin` | `-l` | List settings and the file each comes from |
 
 ## Create and clone
 
-| Command | Action |
-| --- | --- |
-| `git init` | Start a repository in the current directory |
-| `git clone <url>` | Clone a repository |
-| `git clone --depth 1 <url>` | Clone only the latest commit |
-| `git clone -b <branch> <url>` | Clone and check out a specific branch |
-| `git clone --recurse-submodules <url>` | Clone including submodules |
+| Command | Shortcut | Action |
+| --- | --- | --- |
+| `git init` | — | Start a repository in the current directory |
+| `git clone <url>` | — | Clone a repository |
+| `git clone --depth 1 <url>` | — | Clone only the latest commit |
+| `git clone --branch <branch> <url>` | `-b` | Clone and check out a specific branch |
+| `git clone --recurse-submodules <url>` | — | Clone including submodules |
 
 ## Status and history
 
-| Command | Action |
-| --- | --- |
-| `git status -sb` | Short status output |
-| `git log --oneline --graph --decorate -20` | Compact visual history |
-| `git log --oneline --graph --all` | Visual history of all branches |
-| `git log -p -- <file>` | History of a file with diffs |
-| `git log --follow -- <file>` | History of a file across renames |
-| `git log --author="name" --since="2 weeks ago"` | Filter commits by author and period |
-| `git log --grep="text"` | Search commit messages |
-| `git show <commit>` | Show a commit's message and diff |
-| `git show <commit>:<file>` | Show a file as it was in a commit |
-| `git shortlog -sn` | Count commits per author |
+| Command | Shortcut | Action |
+| --- | --- | --- |
+| `git status --short --branch` | `-sb` | Short status output |
+| `git log --oneline --graph --decorate -20` | — | Compact visual history |
+| `git log --oneline --graph --all` | — | Visual history of all branches |
+| `git log --patch -- <file>` | `-p` | History of a file with diffs |
+| `git log --follow -- <file>` | — | History of a file across renames |
+| `git log --author="name" --since="2 weeks ago"` | — | Filter commits by author and period |
+| `git log --grep="text"` | — | Search commit messages |
+| `git show <commit>` | — | Show a commit's message and diff |
+| `git show <commit>:<file>` | — | Show a file as it was in a commit |
+| `git shortlog --summary --numbered` | `-sn` | Count commits per author |
 
 ## Compare changes
 
@@ -59,111 +59,112 @@ tags: ["git", "version-control", "cli"]
 
 ## Daily workflow
 
-| Command | Action |
-| --- | --- |
-| `git checkout -b feat/my-feature` | Create a branch |
-| `git add .` | Stage changes |
-| `git add -p` | Choose what to stage, hunk by hunk |
-| `git commit -m "feat: ..."` | Create commit |
-| `git commit -am "fix: ..."` | Stage tracked files and commit |
-| `git pull --rebase origin main` | Update branch without merge commit |
-| `git push -u origin feat/my-feature` | Publish branch |
-| `git mv <source> <destination>` | Move or rename a file |
-| `git rm <file>` | Remove a file from disk and from the repository |
+| Command | Shortcut | Action |
+| --- | --- | --- |
+| `git checkout -b feat/my-feature` | — | Create a branch |
+| `git add .` | — | Stage changes |
+| `git add --patch` | `-p` | Choose what to stage, hunk by hunk |
+| `git commit --message "feat: ..."` | `-m` | Create commit |
+| `git commit --all --message "fix: ..."` | `-am` | Stage tracked files and commit |
+| `git pull --rebase origin main` | `-r` | Update branch without merge commit |
+| `git push --set-upstream origin feat/my-feature` | `-u` | Publish branch |
+| `git mv <source> <destination>` | — | Move or rename a file |
+| `git rm <file>` | — | Remove a file from disk and from the repository |
 
 ## Branches
 
-| Command | Action |
-| --- | --- |
-| `git branch -vv` | List local branches and their upstreams |
-| `git branch -a` | List local and remote branches |
-| `git switch <branch>` | Switch branches |
-| `git switch -c <branch>` | Create a branch and switch to it |
-| `git switch -` | Go back to the previous branch |
-| `git branch -m <new-name>` | Rename the current branch |
-| `git branch -d <branch>` | Delete a merged branch |
-| `git branch -D <branch>` | ⚠️ Delete a branch even if unmerged |
-| `git branch --merged main` | List branches already merged into `main` |
+| Command | Shortcut | Action |
+| --- | --- | --- |
+| `git branch -vv` | — | List local branches and their upstreams |
+| `git branch --all` | `-a` | List local and remote branches |
+| `git branch --remotes` | `-r` | List remote branches only |
+| `git switch <branch>` | — | Switch branches |
+| `git switch --create <branch>` | `-c` | Create a branch and switch to it |
+| `git switch -` | — | Go back to the previous branch |
+| `git branch --move <new-name>` | `-m` | Rename the current branch |
+| `git branch --delete <branch>` | `-d` | Delete a merged branch |
+| `git branch --delete --force <branch>` | `-D` | ⚠️ Delete a branch even if unmerged |
+| `git branch --merged main` | — | List branches already merged into `main` |
 
 ## Merge, rebase and cherry-pick
 
-| Command | Action |
-| --- | --- |
-| `git merge <branch>` | Merge a branch into the current one |
-| `git merge --no-ff <branch>` | Merge and always create a merge commit |
-| `git merge --squash <branch>` | Stage everything for a single commit |
-| `git merge --abort` | Cancel a conflicted merge |
-| `git rebase main` | Replay the current branch on top of `main` |
-| `git rebase -i HEAD~3` | Edit, squash or reorder the last 3 commits |
-| `git rebase --continue` | Continue after resolving conflicts |
-| `git rebase --abort` | Cancel the rebase |
-| `git cherry-pick <commit>` | Apply a commit to the current branch |
+| Command | Shortcut | Action |
+| --- | --- | --- |
+| `git merge <branch>` | — | Merge a branch into the current one |
+| `git merge --no-ff <branch>` | — | Merge and always create a merge commit |
+| `git merge --squash <branch>` | — | Stage everything for a single commit |
+| `git merge --abort` | — | Cancel a conflicted merge |
+| `git rebase main` | — | Replay the current branch on top of `main` |
+| `git rebase --interactive HEAD~3` | `-i` | Edit, squash or reorder the last 3 commits |
+| `git rebase --continue` | — | Continue after resolving conflicts |
+| `git rebase --abort` | — | Cancel the rebase |
+| `git cherry-pick <commit>` | — | Apply a commit to the current branch |
 
 ## Remotes
 
-| Command | Action |
-| --- | --- |
-| `git remote -v` | List remotes and their URLs |
-| `git remote add origin <url>` | Add a remote |
-| `git remote set-url origin <url>` | Change a remote's URL |
-| `git fetch --all --prune` | Fetch everything and drop references to deleted branches |
-| `git push origin --delete <branch>` | Delete a branch on the remote |
-| `git push --force-with-lease` | ⚠️ Force push, but fail if there are commits you haven't fetched |
+| Command | Shortcut | Action |
+| --- | --- | --- |
+| `git remote --verbose` | `-v` | List remotes and their URLs |
+| `git remote add origin <url>` | — | Add a remote |
+| `git remote set-url origin <url>` | — | Change a remote's URL |
+| `git fetch --all --prune` | `-p` (`--prune`) | Fetch everything and drop references to deleted branches |
+| `git push origin --delete <branch>` | `-d` | Delete a branch on the remote |
+| `git push --force-with-lease` | — | ⚠️ Force push, but fail if there are commits you haven't fetched |
 
 ## Quick fixes
 
-| Command | Action |
-| --- | --- |
-| `git commit --amend` | Edit last commit |
-| `git commit --amend --no-edit` | Add staged changes to the last commit, keeping its message |
-| `git restore --staged <file>` | Unstage file |
-| `git restore <file>` | ⚠️ Discard local changes |
-| `git restore --source=<commit> <file>` | ⚠️ Restore a file as it was in a commit |
-| `git rm --cached <file>` | Stop tracking a file but keep it on disk |
-| `git revert <commit>` | Create a commit that undoes another |
-| `git reset --soft HEAD~1` | Undo the last commit and keep everything staged |
-| `git reset HEAD~1` | Undo the last commit and unstage its changes |
-| `git reset --hard HEAD~1` | ⚠️ Drop the last commit and local changes |
+| Command | Shortcut | Action |
+| --- | --- | --- |
+| `git commit --amend` | — | Edit last commit |
+| `git commit --amend --no-edit` | — | Add staged changes to the last commit, keeping its message |
+| `git restore --staged <file>` | `-S` | Unstage file |
+| `git restore <file>` | — | ⚠️ Discard local changes |
+| `git restore --source=<commit> <file>` | `-s <commit>` | ⚠️ Restore a file as it was in a commit |
+| `git rm --cached <file>` | — | Stop tracking a file but keep it on disk |
+| `git revert <commit>` | — | Create a commit that undoes another |
+| `git reset --soft HEAD~1` | — | Undo the last commit and keep everything staged |
+| `git reset HEAD~1` | — | Undo the last commit and unstage its changes |
+| `git reset --hard HEAD~1` | — | ⚠️ Drop the last commit and local changes |
 
 ## Stash
 
-| Command | Action |
-| --- | --- |
-| `git stash push -m "wip"` | Save temporary work |
-| `git stash push -u -m "wip"` | Save including untracked files |
-| `git stash list` | List stashes |
-| `git stash show -p stash@{0}` | Show a stash's diff |
-| `git stash pop` | Restore stash |
-| `git stash apply stash@{1}` | Apply a stash without removing it from the list |
-| `git stash branch <branch>` | Create a branch from the stash |
-| `git stash drop stash@{0}` | ⚠️ Delete a stash |
+| Command | Shortcut | Action |
+| --- | --- | --- |
+| `git stash push --message "wip"` | `-m` | Save temporary work |
+| `git stash push --include-untracked --message "wip"` | `-u -m` | Save including untracked files |
+| `git stash list` | — | List stashes |
+| `git stash show --patch stash@{0}` | `-p` | Show a stash's diff |
+| `git stash pop` | — | Restore stash |
+| `git stash apply stash@{1}` | — | Apply a stash without removing it from the list |
+| `git stash branch <branch>` | — | Create a branch from the stash |
+| `git stash drop stash@{0}` | — | ⚠️ Delete a stash |
 
 ## Tags
 
-| Command | Action |
-| --- | --- |
-| `git tag` | List tags |
-| `git tag -a v1.0.0 -m "v1.0.0"` | Create an annotated tag |
-| `git push origin v1.0.0` | Publish a tag |
-| `git push --follow-tags` | Push commits and their annotated tags |
-| `git tag -d v1.0.0` | Delete the local tag |
-| `git push origin --delete v1.0.0` | Delete the tag on the remote |
-| `git describe --tags` | Show the closest tag to the current commit |
+| Command | Shortcut | Action |
+| --- | --- | --- |
+| `git tag` | — | List tags |
+| `git tag --annotate v1.0.0 --message "v1.0.0"` | `-a` / `-m` | Create an annotated tag |
+| `git push origin v1.0.0` | — | Publish a tag |
+| `git push --follow-tags` | — | Push commits and their annotated tags |
+| `git tag --delete v1.0.0` | `-d` | Delete the local tag |
+| `git push origin --delete v1.0.0` | `-d` | Delete the tag on the remote |
+| `git describe --tags` | — | Show the closest tag to the current commit |
 
 ## Investigate and recover
 
-| Command | Action |
-| --- | --- |
-| `git blame <file>` | Show who last changed each line |
-| `git blame -L 10,20 <file>` | Limit blame to lines 10 to 20 |
-| `git log -S "text"` | Find commits that added or removed the text |
-| `git grep -n "text"` | Search tracked files |
-| `git bisect start` | Start a binary search for the commit that caused a bug |
-| `git bisect bad` | Mark the current commit as bad |
-| `git bisect good <commit>` | Mark a commit as good |
-| `git bisect reset` | End the bisect and return to where you started |
-| `git reflog` | List where `HEAD` has been, useful for finding lost commits |
-| `git branch <branch> <commit>` | Recover a lost commit into a new branch |
+| Command | Shortcut | Action |
+| --- | --- | --- |
+| `git blame <file>` | — | Show who last changed each line |
+| `git blame -L 10,20 <file>` | — | Limit blame to lines 10 to 20 |
+| `git log -S "text"` | — | Find commits that added or removed the text |
+| `git grep --line-number "text"` | `-n` | Search tracked files |
+| `git bisect start` | — | Start a binary search for the commit that caused a bug |
+| `git bisect bad` | — | Mark the current commit as bad |
+| `git bisect good <commit>` | — | Mark a commit as good |
+| `git bisect reset` | — | End the bisect and return to where you started |
+| `git reflog` | — | List where `HEAD` has been, useful for finding lost commits |
+| `git branch <branch> <commit>` | — | Recover a lost commit into a new branch |
 
 ## Worktrees and submodules
 
@@ -178,15 +179,15 @@ tags: ["git", "version-control", "cli"]
 
 ## Cleanup and maintenance
 
-| Command | Action |
-| --- | --- |
-| `git clean -nd` | Preview removal of untracked files |
-| `git clean -fd` | ⚠️ Remove untracked files and directories |
-| `git clean -fdX` | ⚠️ Remove only files ignored by `.gitignore` |
-| `git check-ignore -v <file>` | Show which rule ignores a file |
-| `git count-objects -vH` | Show the space used by the repository |
-| `git gc` | Compact the repository |
-| `git fsck` | Check the repository's integrity |
+| Command | Shortcut | Action |
+| --- | --- | --- |
+| `git clean --dry-run -d` | `-nd` | Preview removal of untracked files |
+| `git clean --force -d` | `-fd` | ⚠️ Remove untracked files and directories |
+| `git clean --force -d -X` | `-fdX` | ⚠️ Remove only files ignored by `.gitignore` |
+| `git check-ignore --verbose <file>` | `-v` | Show which rule ignores a file |
+| `git count-objects --verbose --human-readable` | `-vH` | Show the space used by the repository |
+| `git gc` | — | Compact the repository |
+| `git fsck` | — | Check the repository's integrity |
 
 ## Tips
 

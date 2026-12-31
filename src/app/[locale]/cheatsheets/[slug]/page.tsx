@@ -138,7 +138,7 @@ export default async function CheatSheetPage({
             <TableOfContents headings={headings} title={dict.toc.title} />
           </div>
         )}
-        <article className="prose min-w-0 lg:col-start-1 lg:row-start-1">
+        <article className="prose cheatsheet min-w-0 lg:col-start-1 lg:row-start-1">
           <CustomMDX source={cheatsheet.content} />
         </article>
       </div>

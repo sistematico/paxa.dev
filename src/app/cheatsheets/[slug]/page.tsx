@@ -124,7 +124,7 @@ export default async function CheatSheetPage({
         </div>
       )}
 
-      <article className="prose">
+      <article className="prose cheatsheet">
         <CustomMDX source={cheatsheet.content} />
       </article>
 
