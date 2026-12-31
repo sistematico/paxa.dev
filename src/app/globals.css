@@ -31,6 +31,8 @@ html {
   font-size: 112.5%;
   /* TouchGestures has its own pull to refresh */
   overscroll-behavior-y: contain;
+  /* Keeps anchor targets clear of the sticky header */
+  scroll-padding-top: 5rem;
 }
 
 /* ── Light theme overrides ── */
