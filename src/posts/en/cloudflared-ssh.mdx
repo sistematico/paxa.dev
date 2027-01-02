@@ -1,0 +1,194 @@
+---
+title: "How to SSH into your PC with Cloudflare Tunnel on Arch Linux"
+publishedAt: "2027-01-02"
+summary: "Install cloudflared, publish your machine's SSH without opening router ports, protect it with Cloudflare Access and keep the tunnel running from boot."
+category: "Linux"
+tags: ["cloudflare", "cloudflared", "ssh", "arch linux", "linux", "systemd", "security"]
+related: ["ansible-vps", "git-bare-vps"]
+---
+
+Reaching your home computer over SSH usually requires a public IP and an open port on the router. Behind CGNAT, common on residential, 4G and Starlink connections, not even that works.
+
+Cloudflare Tunnel reverses the path: `cloudflared` runs on your PC and opens an **outbound** connection to Cloudflare. Clients arrive through your domain, and no inbound port has to be opened.
+
+```text
+client ── ssh + cloudflared ──> Cloudflare <── cloudflared ── your PC (sshd on 127.0.0.1:22)
+```
+
+## What you need
+
+- a PC running Arch Linux, the one you will connect to;
+- a domain whose DNS is managed by Cloudflare;
+- another computer, the client, with an SSH key.
+
+This guide uses `cloudflared` 2026.12.2. Replace `ssh.yourdomain.com` with your address, `user` with your user on the PC and `my-pc` with whatever you want to call the tunnel.
+
+## 1. Authorize the client key
+
+On the client, print the public key. If you do not have one yet, create it with `ssh-keygen -t ed25519`.
+
+```bash
+cat ~/.ssh/id_ed25519.pub
+```
+
+On the PC, add that line to the authorized keys:
+
+```bash
+mkdir -p ~/.ssh && chmod 700 ~/.ssh
+echo 'ssh-ed25519 AAAA... client' >> ~/.ssh/authorized_keys
+chmod 600 ~/.ssh/authorized_keys
+```
+
+## 2. Configure the SSH server
+
+Install OpenSSH:
+
+```bash
+sudo pacman -S --needed openssh
+```
+
+Create `/etc/ssh/sshd_config.d/10-tunnel.conf`:
+
+```text
+ListenAddress 127.0.0.1
+PasswordAuthentication no
+PermitRootLogin no
+AllowUsers user
+```
+
+The server now accepts only keys and listens only on the machine itself, which is where the tunnel connects from. If you also want access from the local network, remove the `ListenAddress` line.
+
+Validate the configuration and enable the service:
+
+```bash
+sudo ssh-keygen -A
+sudo sshd -t && sudo systemctl enable sshd && sudo systemctl restart sshd
+```
+
+## 3. Install cloudflared and create the tunnel
+
+```bash
+sudo pacman -S cloudflared
+cloudflared tunnel login
+cloudflared tunnel create my-pc
+```
+
+`login` opens the browser so you can pick the domain. `create` prints the tunnel UUID and stores the credential in `~/.cloudflared/<UUID>.json`. Treat that file and the `cert.pem` in the same folder as passwords: keep them out of Git.
+
+## 4. Write the configuration
+
+Create `~/.cloudflared/config.yml` with the UUID you got and the path to your home directory:
+
+```yaml
+tunnel: <UUID>
+credentials-file: /home/user/.cloudflared/<UUID>.json
+
+ingress:
+  - hostname: ssh.yourdomain.com
+    service: ssh://localhost:22
+  - service: http_status:404
+```
+
+The last rule is mandatory and answers any hostname not listed. Check the syntax:
+
+```bash
+cloudflared tunnel ingress validate
+```
+
+## 5. Protect the address with Access
+
+Do this before creating the DNS record. Without Access, anyone who finds the address can reach your SSH server, and the key becomes the only barrier.
+
+In the Cloudflare Zero Trust dashboard:
+
+1. Open **Access → Applications** and add a **Self-hosted** application.
+2. Use `ssh.yourdomain.com` as the address.
+3. Create an **Allow** policy that includes only your email.
+
+Menu names may change over time.
+
+## 6. Publish the address
+
+```bash
+cloudflared tunnel route dns my-pc ssh.yourdomain.com
+```
+
+This creates a CNAME record pointing to the tunnel. To test before installing the service, run `cloudflared tunnel run my-pc` and stop it with `Ctrl+C`.
+
+## 7. Start the tunnel at boot
+
+```bash
+sudo cloudflared --config ~/.cloudflared/config.yml service install --no-update-service
+```
+
+This copies the configuration to `/etc/cloudflared/config.yml`, creates `cloudflared.service`, enables it at boot and starts it right away. As a system service, it comes up with the PC, even before anyone logs in.
+
+The `--no-update-service` option skips cloudflared's own updater, which would replace a binary managed by pacman. Updates arrive through `pacman -Syu`; restart the service after them.
+
+Check it:
+
+```bash
+systemctl is-enabled sshd cloudflared   # enabled, enabled
+systemctl is-active sshd cloudflared    # active, active
+cloudflared tunnel info my-pc           # lists the open connections
+```
+
+The real test is to reboot the PC and connect from the client without logging in on it.
+
+### Avoid suspend
+
+When the PC is suspended, the tunnel goes down and cannot be used to wake it. Disable automatic suspend in your desktop environment or in `hypridle`/`swayidle`. To block every kind of suspend, including manual:
+
+```bash
+sudo systemctl mask sleep.target suspend.target hibernate.target hybrid-sleep.target
+```
+
+To undo it, replace `mask` with `unmask`.
+
+## 8. Connect from the client
+
+Install `cloudflared` on the client too and add this to `~/.ssh/config`:
+
+```text
+Host my-pc
+    HostName ssh.yourdomain.com
+    User user
+    ProxyCommand cloudflared access ssh --hostname %h
+```
+
+Then use SSH as usual:
+
+```bash
+ssh my-pc
+scp file.txt my-pc:
+ssh -L 8080:localhost:3000 my-pc   # the PC's port 3000 on localhost:8080
+```
+
+On the first connection, the browser opens for the Access login. After that, the session lasts for the time set in the application.
+
+## Maintenance
+
+| Task | Command |
+| --- | --- |
+| Follow the logs | `journalctl -u cloudflared -f` |
+| Apply changes or an update | `sudo systemctl restart cloudflared` |
+| Stop until the next boot | `sudo systemctl stop cloudflared` |
+| Stop starting with the PC | `sudo systemctl disable --now cloudflared` |
+
+Make changes in `/etc/cloudflared/config.yml`, the copy the service reads.
+
+To remove everything:
+
+```bash
+sudo cloudflared service uninstall
+cloudflared tunnel delete my-pc
+```
+
+Then delete the CNAME and the Access application in the Cloudflare dashboard.
+
+## Common problems
+
+- **`websocket: bad handshake` on the client:** the tunnel is down or the address does not point to it. Check the service and the CNAME.
+- **`connection refused` in the PC logs:** `sshd` is not running. See `systemctl status sshd`.
+- **`Permission denied (publickey)`:** the tunnel works, but the key was rejected. Check `authorized_keys`, its permissions and `AllowUsers`.
+- **The service cannot find the credential:** `credentials-file` needs the full path, without `~`.
